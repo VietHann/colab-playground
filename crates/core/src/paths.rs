@@ -158,6 +158,16 @@ mod tests {
     }
 
     #[test]
+    fn account_session_paths_cannot_share_a_file() {
+        let layout = DataLayout::new("/local", HostPath::new("/host"));
+        let a = AccountId::new("a1b2").unwrap();
+        let b = AccountId::new("b2c3").unwrap();
+        assert_ne!(layout.account_state(&a), layout.account_state(&b));
+        assert_eq!(layout.account_state(&a).as_str(), "/host/accounts/a1b2/sessions.json");
+        assert_eq!(layout.account_state(&b).as_str(), "/host/accounts/b2c3/sessions.json");
+    }
+
+    #[test]
     fn atomic_write_replaces() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("sub").join("f.json");

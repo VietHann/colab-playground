@@ -737,6 +737,9 @@ pub struct PluginPreview {
 }
 
 /// Bundled plugins: (manifest, script bytes).
+/// The runtime tools must never provision a new billable VM.
+pub const RUNTIME_TOOLS_ID: &str = "runtime-tools";
+
 pub fn bundled() -> Vec<(&'static str, &'static [u8])> {
     vec![
         (
@@ -746,6 +749,10 @@ pub fn bundled() -> Vec<(&'static str, &'static [u8])> {
         (
             include_str!("../../../plugins/notebook-job/plugin.toml"),
             include_bytes!("../../../plugins/notebook-job/worker.py"),
+        ),
+        (
+            include_str!("../../../plugins/runtime-tools/plugin.toml"),
+            include_bytes!("../../../plugins/runtime-tools/worker.py"),
         ),
     ]
 }
@@ -1287,6 +1294,16 @@ script = "main.py"
         let ep = &p.manifest.endpoints[0];
         assert_eq!(ep.port_input.as_deref(), Some("port"));
         assert_eq!(ep.health.as_deref(), Some("/health"));
+    }
+
+    #[test]
+    fn bundled_runtime_tools_has_no_secrets_or_servers() {
+        let store = PluginStore::load(None, None).unwrap();
+        let plugin = store.get(RUNTIME_TOOLS_ID).expect("bundled runtime tools");
+        assert!(plugin.manifest.needs.is_empty());
+        assert!(plugin.manifest.endpoints.is_empty());
+        assert_eq!(plugin.manifest.name.get("vi-VN"), Some("Terminal và tệp tin"));
+        assert_eq!(plugin.manifest.input("action").unwrap().kind, InputKind::Select);
     }
 
     #[test]

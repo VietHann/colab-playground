@@ -67,6 +67,7 @@ language_prefs! {
     ZhTw => "zh-TW",
     JaJp => "ja-JP",
     KoKr => "ko-KR",
+    ViVn => "vi-VN",
 }
 
 impl LanguagePref {
@@ -92,6 +93,13 @@ pub struct Settings {
     pub language: LanguagePref,
     #[serde(default, deserialize_with = "lenient")]
     pub appearance: AppearancePref,
+    #[serde(default, deserialize_with = "lenient")]
+    pub telegram_plugin_events: bool,
+    /// Optional local snapshots of already collected monitor data. Does not enable polling.
+    #[serde(default, deserialize_with = "lenient")]
+    pub monitor_auto_archive: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    pub monitor_auto_sqlite: bool,
     /// Closing the window leaves the app running behind its tray icon, where the desktop
     /// shows one.
     #[serde(default, deserialize_with = "lenient")]
@@ -526,6 +534,21 @@ mod tests {
     fn on_disk(store: &SettingsStore) -> Settings {
         let text = fs::read_to_string(store.file().expect("a file")).expect("written");
         Settings::from_json(&text).expect("an object")
+    }
+
+    #[test]
+    fn monitor_archive_is_opt_in_and_persists() {
+        let (_dir, store) = store();
+        let mut settings = store.load().settings;
+        assert!(!settings.monitor_auto_archive);
+        assert!(!settings.monitor_auto_sqlite);
+        settings.monitor_auto_archive = true;
+        settings.monitor_auto_sqlite = true;
+        store.save(&settings).expect("saved");
+        let loaded = store.load().settings;
+        assert!(loaded.monitor_auto_archive);
+        assert!(loaded.monitor_auto_sqlite);
+        assert!(!Settings::from_json("{}").unwrap().monitor_auto_archive);
     }
 
     #[test]

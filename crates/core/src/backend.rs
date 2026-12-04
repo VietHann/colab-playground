@@ -414,6 +414,15 @@ pub trait Backend: Send + Sync {
     // ---- runtimes and sessions
     /// Runtimes on every saved account, managed or not.
     fn runtimes(&self, cancel: &CancelToken) -> Result<RuntimesView>;
+
+    /// An explicit, read-only resource sample of an existing named runtime.
+    fn resource_sample(
+        &self,
+        _target: &RuntimeRef,
+        _cancel: &CancelToken,
+    ) -> Result<crate::metrics::ResourceSample> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
     /// A fresh readable name such as `a100-3f9c` (`prefix` defaults to the
     /// default accelerator).
     fn new_session_name(&self, prefix: Option<&str>) -> String;
@@ -579,6 +588,15 @@ pub trait Backend: Send + Sync {
     /// Ends `run` and what it started in its process group: `SIGTERM`, then `SIGKILL` for what is
     /// left after [`crate::vm::CODE_STOP_GRACE_SECS`]. `Ok(false)`: it was not running.
     fn stop_code(&self, run: &CodeRun, cancel: &CancelToken) -> Result<bool>;
+
+    /// Explicit local notification test. Mock backends must never send real messages.
+    fn telegram_test(&self, _cancel: &CancelToken) -> Result<()> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
+
+    fn telegram_notice(&self, _notice: crate::telegram::Notice, _cancel: &CancelToken) -> Result<()> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
 
     // ---- app secrets (stored in the keyring vault; never returned to the UI)
     /// Stores a secret such as `hf_token`.

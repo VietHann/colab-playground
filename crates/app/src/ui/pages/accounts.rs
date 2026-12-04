@@ -2,7 +2,7 @@
 //! and the states around them (CLI missing, keyring unavailable, an unsaved CLI account, an
 //! interrupted sign-in).
 
-use colab_playground_core::backend::AccountUsageView;
+use colab_playground_core::{backend::AccountUsageView, usage::BalanceTrend};
 use ely_gpui_component::{
     buttons::{Button, ButtonVariant, IconButton},
     data_display::{Badge, Tone},
@@ -198,6 +198,7 @@ fn listing(
         );
     }
     page = page.child(totals(state, handle, cx));
+    page = page.child(Caption::new(tr(cx, keys::ACCOUNT_PROFILE_NOTE)));
     page = page.children(unmanaged_warning(state, handle, cx));
     let busy = state.is_busy(Op::Switch) || state.is_busy(Op::Remove);
     page.children(
@@ -409,6 +410,47 @@ fn usage_stats(usage: Option<&AccountUsageView>, state: &AppState, cx: &App) -> 
                     stale.then(|| Badge::new(tr(cx, keys::USAGE_OUTDATED)).tone(Tone::Warning)),
                 ),
         )
+        .children(usage.and_then(|view| balance_history(view, cx)))
         .children(failure)
         .into_any_element()
+}
+
+/// Recent balance samples use the existing usage poller; no additional network requests.
+fn balance_history(usage: &AccountUsageView, cx: &App) -> Option<AnyElement> {
+    let trend = BalanceTrend::recent(&usage.history, 24)?;
+    let theme = cx.theme();
+    let maximum = trend
+        .points
+        .iter()
+        .map(|point| point.balance_cu)
+        .fold(0.0_f64, f64::max);
+    let bars = trend.points.iter().map(|point| {
+        let ratio = if maximum > 0.0 {
+            point.balance_cu / maximum
+        } else {
+            0.0
+        };
+        metrics::monitor_mark(metrics::monitor_chart_height(ratio), theme.colors.accent)
+    });
+    let change = format::cu(cx, trend.net_change_cu);
+    let elapsed = format::duration(cx, trend.elapsed);
+    Some(
+        tagged(
+            "accounts-balance-history",
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .pt_2()
+                .child(Caption::new(tr(cx, keys::HISTORY_TITLE)))
+                .child(div().flex().items_end().gap_1().children(bars))
+                .child(Caption::new(tr_args(
+                    cx,
+                    keys::HISTORY_CHANGE,
+                    &[("change", &change), ("time", &elapsed)],
+                )))
+                .child(Caption::new(tr(cx, keys::HISTORY_NOTE))),
+        )
+        .into_any_element(),
+    )
 }

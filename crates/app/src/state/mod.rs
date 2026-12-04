@@ -455,6 +455,9 @@ impl AppState {
         if self.route != route {
             log::info!("app: route {:?} -> {route:?}", self.route);
             self.route = route;
+            if route != Route::Sessions {
+                self.stop_resource_watch();
+            }
             if route != Route::Settings {
                 self.settings_focus = None;
             }
@@ -525,6 +528,90 @@ impl AppState {
 
     pub(crate) fn toast_done(&self, title: gpui::SharedString, cx: &mut Context<Self>) {
         self.toast(Toast::new(title).severity(Severity::Success), cx);
+    }
+
+    /// Apply the optional Vietnamese/dark preset without changing runtime policies.
+    pub fn apply_vietnamese_dark(&mut self, cx: &mut Context<Self>) {
+        self.set_language(LanguagePref::ViVn, cx);
+        self.set_appearance(AppearancePref::Dark, cx);
+    }
+
+    pub fn set_monitor_auto_sqlite(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.monitor_auto_sqlite = enabled;
+        self.persist_settings(cx);
+        cx.notify();
+    }
+
+    pub fn set_monitor_auto_archive(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.monitor_auto_archive = enabled;
+        self.persist_settings(cx);
+        cx.notify();
+    }
+
+    pub fn set_telegram_plugin_events(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.telegram_plugin_events = enabled;
+        self.persist_settings(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn notify_plugin_outcome(&mut self, notice: colab_playground_core::telegram::Notice, cx: &mut Context<Self>) {
+        if !self.settings.telegram_plugin_events || self.flavor() == Flavor::Mock {
+            return;
+        }
+        self.run_latest(
+            cx,
+            move |backend, cancel| backend.telegram_notice(notice, cancel),
+            |state, result, cx| {
+                if result.is_err() {
+                    state.toast(Toast::new(tr(cx, keys::TELEGRAM_EVENT_FAILED)).severity(Severity::Warning), cx);
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    pub fn test_telegram(&mut self, cx: &mut Context<Self>) {
+        self.run_backend(
+            Op::Telegram,
+            cx,
+            |backend, cancel| backend.telegram_test(cancel),
+            |state, result, cx| {
+                match result {
+                    Ok(()) => {
+                        let key = if state.flavor() == Flavor::Mock {
+                            keys::TELEGRAM_MOCK
+                        } else {
+                            keys::TELEGRAM_SENT
+                        };
+                        state.toast_done(tr(cx, key), cx);
+                    }
+                    Err(error) => state.toast_error(&error, cx),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    /// Launch a local desktop program for an already-open SSH tunnel. No shell interpolation,
+    /// no automatic installation or SSH config changes. Recheck the tunnel before every launch.
+    pub fn launch_ssh_tool(&mut self, id: colab_playground_core::tunnel::TunnelId, tool: &str, cx: &mut Context<Self>) {
+        if !cfg!(target_os = "linux") || self.flavor() == Flavor::Mock {
+            return;
+        }
+        let Some(tunnel) = self.tunnel(id) else { return; };
+        if tunnel.spec.remote_port != 22 || !matches!(&tunnel.state, colab_playground_core::tunnel::TunnelState::Up) {
+            return;
+        }
+        let port = tunnel.spec.local_port.to_string();
+        let (program, args): (&str, Vec<String>) = match tool {
+            "terminal" => ("gnome-terminal", vec!["--".into(), "ssh".into(), "-p".into(), port, "root@127.0.0.1".into()]),
+            "files" => ("gio", vec!["open".into(), format!("sftp://root@127.0.0.1:{port}/content")]),
+            "vscode" => ("code", vec!["--remote".into(), format!("ssh-remote+colab-local-{port}"), "/content".into()]),
+            _ => return,
+        };
+        if let Err(error) = colab_playground_core::Host::Local.launch_detached(std::path::Path::new(program), &args) {
+            self.toast_error(&error, cx);
+        }
     }
 
     /// Picks the display language, applies it at once and saves it.

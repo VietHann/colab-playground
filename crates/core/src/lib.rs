@@ -16,6 +16,8 @@ pub mod host;
 pub mod hostfs;
 pub mod http;
 pub mod location;
+pub mod metrics;
+pub mod monitor_archive;
 #[cfg(feature = "mock")]
 pub mod mock;
 pub mod outside;
@@ -25,6 +27,7 @@ pub mod provision;
 pub mod quant;
 pub mod real;
 pub mod sessions;
+pub mod telegram;
 pub mod tunnel;
 pub mod update;
 pub mod updater;

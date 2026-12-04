@@ -5,7 +5,7 @@
 //! ended runtimes with the reason, for the reason to stay visible.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, VecDeque},
     time::{Duration, SystemTime},
 };
 
@@ -26,6 +26,20 @@ use crate::{
 
 /// How many ended runtimes the Sessions page keeps listing.
 const ENDED_KEPT: usize = 20;
+const ARCHIVE_INTERVAL: Duration = Duration::from_secs(600);
+
+fn archive_due(previous: Option<SystemTime>, now: SystemTime) -> bool {
+    previous.is_none_or(|last| now.duration_since(last).is_ok_and(|age| age >= ARCHIVE_INTERVAL))
+}
+
+#[derive(Debug)]
+struct ArchiveTarget {
+    group: String,
+    last_attempt: Option<SystemTime>,
+}
+
+/// CPU and maximum GPU utilization in one successful sample.
+pub type ResourceHistoryPoint = (Option<f64>, Option<f64>);
 
 #[derive(Default)]
 pub struct SessionsState {
@@ -42,6 +56,12 @@ pub struct SessionsState {
     pub(crate) stop_failures: HashMap<RuntimeRef, Error>,
     pub(crate) tunnels: BTreeMap<TunnelId, TunnelInfo>,
     pub(crate) guard_error: Option<Error>,
+    pub(crate) resources: HashMap<RuntimeRef, (SystemTime, colab_playground_core::metrics::ResourceSample)>,
+    resource_history: HashMap<RuntimeRef, VecDeque<ResourceHistoryPoint>>,
+    training_history: HashMap<RuntimeRef, BTreeMap<String, colab_playground_core::metrics::TrainingHistory>>,
+    archive_targets: HashMap<RuntimeRef, ArchiveTarget>,
+    resource_watch: Option<RuntimeRef>,
+    resource_ticks: u8,
 }
 
 /// A runtime that ended while the app watched, and why.
@@ -102,6 +122,273 @@ impl AppState {
             .runtimes
             .iter()
             .find(|runtime| &runtime.id == target)
+    }
+
+    /// Most recent successful manual sample, not a live reading.
+    pub fn resource_sample(
+        &self,
+        target: &RuntimeRef,
+    ) -> Option<&(SystemTime, colab_playground_core::metrics::ResourceSample)> {
+        self.sessions.resources.get(target)
+    }
+
+    pub fn resource_history(&self, target: &RuntimeRef) -> Option<&VecDeque<ResourceHistoryPoint>> {
+        self.sessions.resource_history.get(target)
+    }
+
+    pub fn training_history(&self, target: &RuntimeRef, job: &str) -> Option<&colab_playground_core::metrics::TrainingHistory> {
+        self.sessions.training_history.get(target)?.get(job)
+    }
+
+    pub fn watching_resources(&self, target: &RuntimeRef) -> bool {
+        self.sessions.resource_watch.as_ref() == Some(target)
+    }
+
+    pub fn stop_resource_watch(&mut self) {
+        if self.sessions.resource_watch.take().is_some() {
+            self.ops.cancel(Op::Resources);
+        }
+        self.sessions.resource_ticks = 0;
+    }
+
+    pub fn toggle_resource_watch(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        if self.watching_resources(&target) {
+            self.stop_resource_watch();
+        } else if self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some()) {
+            self.stop_resource_watch();
+            self.sessions.resource_watch = Some(target.clone());
+            self.sessions.resource_ticks = 0;
+            self.refresh_resources(target, cx);
+        }
+        cx.notify();
+    }
+
+    /// Existing five-second poller, at most one explicit opt-in target every 30 seconds.
+    pub(crate) fn resource_watch_tick(&mut self, cx: &mut Context<Self>) {
+        let Some(target) = self.sessions.resource_watch.clone() else {
+            return;
+        };
+        if self.route() != crate::route::Route::Sessions
+            || self.window_hidden()
+            || !self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some())
+            || self.is_stopping(&target)
+        {
+            self.stop_resource_watch();
+            cx.notify();
+            return;
+        }
+        if self.is_busy(Op::Resources) {
+            return;
+        }
+        self.sessions.resource_ticks += 1;
+        if self.sessions.resource_ticks >= 6 {
+            self.sessions.resource_ticks = 0;
+            self.refresh_resources(target, cx);
+        }
+    }
+
+    /// Explicitly synchronize existing automatic reports; does not sample or start a runtime.
+    pub fn sync_monitor_archive(&mut self, cx: &mut Context<Self>) {
+        let Some(dir) = self.store().dir().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        self.run_backend(
+            Op::SyncMonitor,
+            cx,
+            move |_, cancel| colab_playground_core::monitor_archive::sync(&dir, cancel),
+            |state, result, cx| {
+                match result {
+                    Ok(summary) => {
+                        let imported = summary.imported.to_string();
+                        let duplicate = summary.duplicate.to_string();
+                        let failed = summary.failed.to_string();
+                        let message = tr_args(cx, keys::ARCHIVE_SYNC_RESULT, &[
+                            ("imported", &imported), ("duplicate", &duplicate), ("failed", &failed),
+                        ]);
+                        if summary.failed == 0 {
+                            state.toast_done(message, cx);
+                        } else {
+                            state.toast(Toast::new(message).severity(Severity::Warning), cx);
+                        }
+                    }
+                    Err(error) if error.is(ErrorKind::Cancelled) => {}
+                    Err(error) => state.toast_error(&error, cx),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    /// Explicit local export, with no network requests or credentials.
+    pub fn export_monitor(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        let Some(dir) = self.store().dir() else {
+            self.toast_error(&Error::new(ErrorKind::Io).detail("No local configuration directory"), cx);
+            return;
+        };
+        let path = dir.join("monitor-exports").join(format!(
+            "monitor-{}.json",
+            colab_playground_core::accounts::nonce()
+        ));
+        self.write_monitor_report(&target, path, false, cx);
+    }
+
+    /// Reuse existing samples only; one snapshot per target at most every ten minutes.
+    fn archive_monitor_if_due(&mut self, target: &RuntimeRef, cx: &mut Context<Self>) {
+        if !self.settings().monitor_auto_archive || self.is_busy(Op::ExportMonitor) {
+            return;
+        }
+        let Some(dir) = self.store().dir().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        let Some((at, _)) = self.resource_sample(target) else {
+            return;
+        };
+        let now = *at;
+        let archive = self.sessions.archive_targets.entry(target.clone()).or_insert_with(|| ArchiveTarget {
+            group: colab_playground_core::accounts::nonce(),
+            last_attempt: None,
+        });
+        if !archive_due(archive.last_attempt, now) {
+            return;
+        }
+        archive.last_attempt = Some(now);
+        let path = dir.join("monitor-exports").join("auto")
+            .join(&archive.group)
+            .join(format!("monitor-{}.json", colab_playground_core::accounts::nonce()));
+        self.write_monitor_report(target, path, true, cx);
+    }
+
+    fn write_monitor_report(
+        &mut self,
+        target: &RuntimeRef,
+        path: std::path::PathBuf,
+        automatic: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((at, sample)) = self.resource_sample(target) else {
+            return;
+        };
+        let mut sample = sample.clone();
+        if let Some(report) = &mut sample.training {
+            report.checkpoint = None;
+        }
+        for report in &mut sample.training_jobs {
+            report.checkpoint = None;
+        }
+        let history: Vec<_> = self.sessions.training_history.get(target)
+            .into_iter()
+            .flat_map(|jobs| jobs.values())
+            .flat_map(|history| history.points())
+            .cloned()
+            .map(|mut report| {
+                report.checkpoint = None;
+                report
+            })
+            .collect();
+        let at = at.duration_since(SystemTime::UNIX_EPOCH).ok().map(|d| d.as_secs());
+        let resources = self.resource_history(target).cloned().unwrap_or_default();
+        let balance = self.usage_for(&target.account).map(|view| view.history.clone()).unwrap_or_default();
+        let sqlite_dir = if automatic && cfg!(unix) && self.settings().monitor_auto_sqlite {
+            self.store().dir().map(std::path::Path::to_path_buf)
+        } else {
+            None
+        };
+        let report = serde_json::json!({
+            "schema_version": 1,
+            "sampled_at_unix": at,
+            "latest": sample,
+            "training_history": history,
+            "resource_history_columns": ["cpu_percent", "max_gpu_percent"],
+            "resource_history_reading_order": resources,
+            "account_cu_balance_history": balance,
+            "mock": self.flavor() == colab_playground_core::backend::BackendKind::Mock,
+        });
+        self.run_backend(
+            Op::ExportMonitor,
+            cx,
+            move |_, cancel| {
+                cancel.check()?;
+                let bytes = serde_json::to_vec_pretty(&report)
+                    .map_err(|error| Error::new(ErrorKind::Other).detail(error.to_string()))?;
+                colab_playground_core::paths::write_atomic(&path, &bytes)?;
+                // The original JSON remains available for manual sync even if SQLite fails.
+                if let Some(dir) = sqlite_dir {
+                    colab_playground_core::monitor_archive::import_snapshot(&dir, &path, cancel)?;
+                }
+                Ok(path)
+            },
+            move |state, result, cx| {
+                match result {
+                    Ok(path) if !automatic => {
+                        let path = path.display().to_string();
+                        state.toast_done(tr_args(cx, keys::MONITOR_EXPORTED, &[("path", &path)]), cx);
+                    }
+                    Ok(_) => {}
+                    Err(error) if error.is(ErrorKind::Cancelled) => {}
+                    Err(error) => state.toast_error(&error, cx),
+                }
+                cx.notify();
+            },
+        );
+    }
+
+    pub fn refresh_resources(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        if self.is_busy(Op::Resources)
+            || self.is_stopping(&target)
+            || !self
+                .runtime(&target)
+                .is_some_and(|r| r.on_active_account && r.id.name.is_some())
+        {
+            return;
+        }
+        let work = target.clone();
+        self.run_backend(
+            Op::Resources,
+            cx,
+            move |backend, cancel| {
+                let sample = backend.resource_sample(&work, cancel)?;
+                Ok((backend.now(), sample))
+            },
+            move |state, result, cx| {
+                if state.runtime(&target).is_some_and(|r| r.on_active_account) {
+                    match result {
+                        Ok(sample) => {
+                            let gpu = sample.1.gpus.iter().filter_map(|g| g.utilization).reduce(f64::max);
+                            let history = state.sessions.resource_history.entry(target.clone()).or_default();
+                            history.push_back((sample.1.cpu_percent, gpu));
+                            if history.len() > 60 {
+                                history.pop_front();
+                            }
+                            let jobs = &sample.1.training_jobs;
+                            let reports: Vec<_> = if jobs.is_empty() {
+                                sample.1.training.iter().collect()
+                            } else {
+                                jobs.iter().take(16).collect()
+                            };
+                            let histories = state.sessions.training_history.entry(target.clone()).or_default();
+                            // Keep missing job histories through a transient empty report.
+                            // Cap memory even if many distinct job names appear over time.
+                            if !reports.is_empty() {
+                                histories.retain(|job, _| reports.iter().any(|report| &report.job == job));
+                            }
+                            for report in reports {
+                                histories.entry(report.job.clone()).or_default().observe(report);
+                            }
+                            state.sessions.resources.insert(target.clone(), sample);
+                            state.archive_monitor_if_due(&target, cx);
+                        }
+                        Err(error) if error.is(ErrorKind::Cancelled) => {}
+                        Err(error) => {
+                            if state.watching_resources(&target) {
+                                state.stop_resource_watch();
+                            }
+                            state.toast_error(&error, cx);
+                        }
+                    }
+                }
+                cx.notify();
+            },
+        );
     }
 
     /// Runtimes that ended while the app watched, newest first.
@@ -183,6 +470,10 @@ impl AppState {
                         let live: Vec<&RuntimeRef> =
                             view.runtimes.iter().map(|runtime| &runtime.id).collect();
                         state.sessions.warnings.retain(|key, _| live.contains(&key));
+                        state.sessions.resources.retain(|key, _| live.contains(&key));
+                        state.sessions.resource_history.retain(|key, _| live.contains(&key));
+                        state.sessions.training_history.retain(|key, _| live.contains(&key));
+                        state.sessions.archive_targets.retain(|key, _| live.contains(&key));
                         state
                             .sessions
                             .stop_failures
@@ -609,6 +900,13 @@ impl AppState {
 
     fn forget_runtime(&mut self, target: &RuntimeRef) {
         self.sessions.warnings.remove(target);
+        self.sessions.resources.remove(target);
+        self.sessions.resource_history.remove(target);
+        self.sessions.training_history.remove(target);
+        self.sessions.archive_targets.remove(target);
+        if self.watching_resources(target) {
+            self.stop_resource_watch();
+        }
         self.sessions.stop_failures.remove(target);
         self.sessions.tunnels.retain(|_, tunnel| {
             !(tunnel.spec.account == target.account
@@ -676,5 +974,20 @@ impl AppState {
 fn limit_of(concern: &Concern) -> Option<colab_playground_core::guard::Limit> {
     match concern {
         Concern::Limit { limit, .. } | Concern::UsageUnknown { limit } => Some(*limit),
+    }
+}
+
+#[cfg(test)]
+mod archive_tests {
+    use super::*;
+
+    #[test]
+    fn snapshots_are_throttled_without_clock_underflow() {
+        let start = SystemTime::UNIX_EPOCH + Duration::from_secs(1000);
+        assert!(archive_due(None, start));
+        assert!(!archive_due(Some(start), start));
+        assert!(!archive_due(Some(start), start - Duration::from_secs(1)));
+        assert!(!archive_due(Some(start), start + Duration::from_secs(599)));
+        assert!(archive_due(Some(start), start + Duration::from_secs(600)));
     }
 }

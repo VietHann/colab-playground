@@ -648,6 +648,64 @@ impl Backend for MockBackend {
         self.w().plugins.remove_failed(folder)
     }
 
+    fn resource_sample(
+        &self,
+        target: &RuntimeRef,
+        cancel: &CancelToken,
+    ) -> Result<crate::metrics::ResourceSample> {
+        use crate::metrics::{Gpu, Memory, ResourceSample};
+
+        self.require_active(&target.account)?;
+        let name = target
+            .name
+            .as_deref()
+            .ok_or_else(|| Error::invalid("name", "the session has no local name"))?;
+        self.step(cancel)?;
+        let w = self.w();
+        let runtime = w
+            .runtime(&target.account, name)
+            .filter(|r| r.endpoint == target.endpoint)
+            .ok_or_else(|| Error::new(ErrorKind::SessionGone))?;
+        let gpus = if runtime.accelerator.is_gpu() {
+            vec![Gpu {
+                name: runtime.hardware(),
+                utilization: Some(75.0),
+                memory: runtime.vram_mib.map(|total| Memory {
+                    used_mib: u64::from(total / 2),
+                    total_mib: u64::from(total),
+                }),
+                temperature: Some(55.0),
+            }]
+        } else {
+            vec![]
+        };
+        Ok(ResourceSample {
+            cpu_percent: Some(25.0),
+            ram: Some(Memory {
+                used_mib: 4096,
+                total_mib: 12288,
+            }),
+            disk: Some(Memory {
+                used_mib: 8192,
+                total_mib: 65536,
+            }),
+            gpus,
+            training_jobs: vec![],
+            training: Some(crate::metrics::TrainingSnapshot {
+                job: "demo-training".into(),
+                state: "running".into(),
+                epoch: Some(4),
+                epochs: Some(200),
+                loss: Some(0.5),
+                val_loss: Some(0.6),
+                learning_rate: Some(0.0001),
+                checkpoint: Some("/content/checkpoints/last.pt".into()),
+                reported_at: self.now_().duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap_or_default().as_secs(),
+            }),
+        })
+    }
+
     fn start_code(
         &self,
         target: &RuntimeRef,
@@ -757,6 +815,11 @@ impl Backend for MockBackend {
         events: Events<PluginRunEvent>,
         cancel: &CancelToken,
     ) -> Result<PluginRunOutcome> {
+        if spec.plugin == crate::plugins::RUNTIME_TOOLS_ID
+            && !matches!(&spec.target, RunTarget::Existing { .. })
+        {
+            return Err(Error::invalid("target", "runtime tools require an existing runtime"));
+        }
         let account = self.active()?;
         let (plugin, enabled) = {
             let w = self.w();
@@ -876,6 +939,14 @@ impl Backend for MockBackend {
 
     fn confirm_drive_access(&self, account: &AccountId, session: &str) -> Result<()> {
         self.drive_consents.confirm(account, session)
+    }
+
+    fn telegram_notice(&self, _notice: crate::telegram::Notice, cancel: &CancelToken) -> Result<()> {
+        cancel.check()
+    }
+
+    fn telegram_test(&self, cancel: &CancelToken) -> Result<()> {
+        cancel.check()
     }
 
     fn set_secret(&self, name: &str, value: &str, _: &CancelToken) -> Result<()> {

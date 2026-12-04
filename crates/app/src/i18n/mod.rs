@@ -11,6 +11,7 @@
 mod en_us;
 mod ja_jp;
 mod ko_kr;
+mod vi_vn;
 mod zh_cn;
 mod zh_tw;
 
@@ -65,6 +66,57 @@ catalog_keys! {
     LANG_ZH_TW => "app.language.zh_tw",
     LANG_JA_JP => "app.language.ja_jp",
     LANG_KO_KR => "app.language.ko_kr",
+    LANG_VI_VN => "app.language.vi_vn",
+    RESOURCE_REFRESH => "app.resources.refresh",
+    RESOURCE_SAMPLE => "app.resources.sample",
+    RESOURCE_DISK => "app.resources.disk",
+    RESOURCE_TEMP => "app.resources.temp",
+    RESOURCE_GPU_UNKNOWN => "app.resources.gpu_unknown",
+    RESOURCE_WATCH_ON => "app.monitor.resource_watch_on",
+    RESOURCE_WATCH_OFF => "app.monitor.resource_watch_off",
+    RESOURCE_WATCH_NOTE => "app.monitor.resource_watch_note",
+    RESOURCE_HISTORY => "app.monitor.resource_history",
+    TRAIN_TITLE => "app.monitor.train_title",
+    TRAIN_RUNNING => "app.monitor.train_running",
+    TRAIN_COMPLETED => "app.monitor.train_completed",
+    TRAIN_FAILED => "app.monitor.train_failed",
+    TRAIN_PAUSED => "app.monitor.train_paused",
+    TRAIN_REPORTED => "app.monitor.train_reported",
+    TRAIN_CHECKPOINT => "app.monitor.train_checkpoint",
+    ACCOUNT_PROFILE_NOTE => "app.monitor.account_profile_note",
+    TOOLS_PICK_EXISTING => "app.tools.tools_pick_existing",
+    TOOLS_SSH_NOTE => "app.tools.tools_ssh_note",
+    TELEGRAM_SETTINGS => "app.desktop.telegram_settings",
+    TELEGRAM_TEST => "app.desktop.telegram_test",
+    TELEGRAM_ENV => "app.desktop.telegram_env",
+    TELEGRAM_SENT => "app.desktop.telegram_sent",
+    TELEGRAM_MOCK => "app.desktop.telegram_mock",
+    UI_PRESET => "app.desktop.ui_preset",
+    UI_PRESET_NOTE => "app.desktop.ui_preset_note",
+    TOOLS_OPEN_TERMINAL => "app.desktop.tools_open_terminal",
+    TOOLS_OPEN_FILES => "app.desktop.tools_open_files",
+    TOOLS_OPEN_VSCODE => "app.desktop.tools_open_vscode",
+    TRAIN_EPOCH_TIME => "app.monitor.train_epoch_time",
+    TRAIN_ETA => "app.monitor.train_eta",
+    TRAIN_HISTORY_NOTE => "app.monitor.train_history_note",
+    TOOLS_QUICK_OPEN => "app.monitor.tools_quick_open",
+    TELEGRAM_EVENTS => "app.telegram.telegram_events",
+    TELEGRAM_EVENTS_NOTE => "app.telegram.telegram_events_note",
+    TELEGRAM_EVENT_FAILED => "app.telegram.telegram_event_failed",
+    MONITOR_EXPORT => "app.monitor.monitor_export",
+    MONITOR_EXPORT_NOTE => "app.monitor.monitor_export_note",
+    MONITOR_EXPORTED => "app.monitor.monitor_exported",
+    ARCHIVE_TITLE => "app.archive.archive_title",
+    ARCHIVE_AUTO => "app.archive.archive_auto",
+    ARCHIVE_NOTE => "app.archive.archive_note",
+    ARCHIVE_SYNC => "app.archive.archive_sync",
+    ARCHIVE_SYNC_NOTE => "app.archive.archive_sync_note",
+    ARCHIVE_SYNC_RESULT => "app.archive.archive_sync_result",
+    ARCHIVE_AUTO_SQLITE => "app.archive.archive_auto_sqlite",
+    ARCHIVE_AUTO_SQLITE_NOTE => "app.archive.archive_auto_sqlite_note",
+    HISTORY_TITLE => "app.accounts.history.title",
+    HISTORY_CHANGE => "app.accounts.history.change",
+    HISTORY_NOTE => "app.accounts.history.note",
     SETTINGS_APPEARANCE_TITLE => "app.settings.appearance.title",
     SETTINGS_APPEARANCE_DESCRIPTION => "app.settings.appearance.description",
     SETTINGS_TRAY_TITLE => "app.settings.tray.title",
@@ -783,12 +835,13 @@ catalog_keys! {
 pub type Messages = &'static [(&'static str, &'static str)];
 
 /// The app's catalogs, `en-US` first (Ely checks every later catalog against the first).
-pub const CATALOGS: [(&str, Messages); 5] = [
+pub const CATALOGS: [(&str, Messages); 6] = [
     ("en-US", en_us::MESSAGES),
     ("zh-CN", zh_cn::MESSAGES),
     ("zh-TW", zh_tw::MESSAGES),
     ("ja-JP", ja_jp::MESSAGES),
     ("ko-KR", ko_kr::MESSAGES),
+    ("vi-VN", vi_vn::MESSAGES),
 ];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -799,16 +852,18 @@ pub enum Language {
     ZhTw,
     JaJp,
     KoKr,
+    ViVn,
 }
 
 impl Language {
     /// Every language, in catalog order.
-    pub const ALL: [Language; 5] = [
+    pub const ALL: [Language; 6] = [
         Language::EnUs,
         Language::ZhCn,
         Language::ZhTw,
         Language::JaJp,
         Language::KoKr,
+        Language::ViVn,
     ];
 
     /// The BCP 47 tag Ely's `I18n` knows it by.
@@ -819,6 +874,7 @@ impl Language {
             Language::ZhTw => "zh-TW",
             Language::JaJp => "ja-JP",
             Language::KoKr => "ko-KR",
+            Language::ViVn => "vi-VN",
         }
     }
 
@@ -830,6 +886,7 @@ impl Language {
             Language::ZhTw => keys::LANG_ZH_TW,
             Language::JaJp => keys::LANG_JA_JP,
             Language::KoKr => keys::LANG_KO_KR,
+            Language::ViVn => keys::LANG_VI_VN,
         }
     }
 
@@ -848,6 +905,7 @@ impl Language {
         match language.as_str() {
             "ja" => return Language::JaJp,
             "ko" => return Language::KoKr,
+            "vi" => return Language::ViVn,
             "zh" => {}
             _ => return Language::EnUs,
         }
@@ -881,6 +939,7 @@ pub fn resolve(pref: LanguagePref, os_locale: Option<&str>) -> Language {
         LanguagePref::ZhTw => Language::ZhTw,
         LanguagePref::JaJp => Language::JaJp,
         LanguagePref::KoKr => Language::KoKr,
+        LanguagePref::ViVn => Language::ViVn,
     }
 }
 

@@ -110,7 +110,9 @@ pub(super) fn render(
             .collect();
         let running = state.is_running_plugin();
         // A new session would only fail at the cap: say so before Deploy, like New session.
-        let limited = form.existing.is_none() && state.session_limit_reached().is_some();
+        let limited = form.existing.is_none()
+            && (state.session_limit_reached().is_some()
+                || form.plugin == colab_playground_core::plugins::RUNTIME_TOOLS_ID);
         tagged(
             RUN_START,
             Button::new(RUN_START, tr(cx, keys::RUN_START))
@@ -479,7 +481,12 @@ fn target_card(
                 .collect()
         })
         .unwrap_or_default();
-    let mut choices = vec![Choice::new("", tr(cx, keys::RUN_TARGET_NEW))];
+    let tools = form.plugin == colab_playground_core::plugins::RUNTIME_TOOLS_ID;
+    let mut choices = vec![Choice::new("", tr(cx, if tools {
+        keys::TOOLS_PICK_EXISTING
+    } else {
+        keys::RUN_TARGET_NEW
+    }))];
     choices.extend(
         existing
             .iter()
@@ -497,7 +504,11 @@ fn target_card(
     );
     let mut card = Card::new()
         .header(
-            CardHeader::new(tr(cx, keys::RUN_TARGET)).description(tr(cx, keys::RUN_TARGET_HINT)),
+            CardHeader::new(tr(cx, keys::RUN_TARGET)).description(tr(cx, if tools {
+                keys::TOOLS_PICK_EXISTING
+            } else {
+                keys::RUN_TARGET_HINT
+            })),
         )
         .child(tagged("run-target", target));
     if let Some(lost) = &form.target_lost {
@@ -528,7 +539,7 @@ fn target_card(
             ),
         ));
     }
-    if form.existing.is_none()
+    if !tools && form.existing.is_none()
         && let Some(limit) = state.session_limit_reached()
     {
         let email = format::email(cx, limit.email.as_deref());
@@ -557,7 +568,7 @@ fn target_card(
                 )),
         ));
     }
-    if form.existing.is_none() {
+    if !tools && form.existing.is_none() {
         let edit: provision_form::SpecEdit = {
             let handle = handle.clone();
             Rc::new(move |cx: &mut App, f: &dyn Fn(&mut colab_playground_core::provision::ProvisionSpec)| {
@@ -611,7 +622,7 @@ fn target_card(
                         },
                     ))),
             );
-    } else {
+    } else if form.existing.is_some() {
         card = card.child(Caption::new(tr(cx, keys::RUN_EXISTING_NOTE)));
     }
     card.w_full().into_any_element()

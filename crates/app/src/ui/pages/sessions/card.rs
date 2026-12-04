@@ -157,6 +157,9 @@ pub(super) fn render(
         .child(stat(tr(cx, keys::RUNTIME_SPEND), spend, cx))
         .child(stat(tr(cx, keys::RUNTIME_AUTO_STOP), auto_stop, cx));
     let mut card = Card::new().child(header).child(stats);
+    if runtime.on_active_account && runtime.id.name.is_some() {
+        card = card.child(resources(runtime, state, handle, cx));
+    }
     if !runtime.managed {
         card = card.child(Caption::new(tr(cx, keys::RUNTIME_UNMANAGED_HINT)));
     }
@@ -266,6 +269,224 @@ pub(super) fn render(
         .into_any_element()
 }
 
+fn resources(
+    runtime: &Runtime,
+    state: &AppState,
+    handle: &Entity<AppState>,
+    cx: &App,
+) -> AnyElement {
+    let target = runtime.id.clone();
+    let key = key_of(&target);
+    let refresh = handle.clone();
+    let button = Button::new(
+        SharedString::from(format!("resources-{key}")),
+        tr(cx, keys::RESOURCE_REFRESH),
+    )
+    .size(ControlSize::Sm)
+    .disabled(state.is_busy(Op::Resources) || state.is_stopping(&target))
+    .on_click(move |_, _, cx| {
+        refresh.update(cx, |state, cx| state.refresh_resources(target.clone(), cx))
+    });
+    let watch = handle.clone();
+    let watch_target = runtime.id.clone();
+    let watching = state.watching_resources(&runtime.id);
+    let toggle = Button::new(
+        SharedString::from(format!("resource-watch-{key}")),
+        tr(cx, if watching { keys::RESOURCE_WATCH_OFF } else { keys::RESOURCE_WATCH_ON }),
+    )
+    .size(ControlSize::Sm)
+    .on_click(move |_, _, cx| {
+        watch.update(cx, |state, cx| state.toggle_resource_watch(watch_target.clone(), cx))
+    });
+    let mut panel = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(div().flex().flex_wrap().gap_2()
+            .child(tagged(format!("runtime-resources {}", runtime_label(runtime)), button))
+            .child(toggle))
+        .child(Caption::new(tr(cx, keys::RESOURCE_WATCH_NOTE)));
+    if let Some((at, sample)) = state.resource_sample(&runtime.id) {
+        let export = handle.clone();
+        let export_target = runtime.id.clone();
+        panel = panel.child(Button::new(
+            SharedString::from(format!("export-monitor-{key}")),
+            tr(cx, keys::MONITOR_EXPORT),
+        )
+        .size(ControlSize::Sm)
+        .disabled(state.is_busy(Op::ExportMonitor) || state.store().dir().is_none())
+        .on_click(move |_, _, cx| export.update(cx, |state, cx| state.export_monitor(export_target.clone(), cx))));
+        panel = panel.child(Caption::new(tr(cx, keys::MONITOR_EXPORT_NOTE)));
+        let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
+        let percent = |p: Option<f64>| -> SharedString {
+            p.map_or_else(unknown, |v| format!("{}%", format::number(cx, v, 1)).into())
+        };
+        let memory = |m: Option<&colab_playground_core::metrics::Memory>| -> SharedString {
+            m.map_or_else(unknown, |m| {
+                format!(
+                    "{} / {} GiB",
+                    format::number(cx, m.used_mib as f64 / 1024.0, 1),
+                    format::number(cx, m.total_mib as f64 / 1024.0, 1)
+                )
+                .into()
+            })
+        };
+        let age = state
+            .sessions_now()
+            .map_or_else(unknown, |now| format::age(cx, *at, now));
+        panel = panel
+            .child(Caption::new(tr_args(cx, keys::RESOURCE_SAMPLE, &[("age", &age)])))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .child(stat("CPU".into(), percent(sample.cpu_percent), cx))
+                    .child(stat("RAM".into(), memory(sample.ram.as_ref()), cx))
+                    .child(stat(tr(cx, keys::RESOURCE_DISK), memory(sample.disk.as_ref()), cx)),
+            );
+        for gpu in &sample.gpus {
+            let temp = gpu.temperature.map_or_else(unknown, |v| {
+                format!("{} °C", format::number(cx, v, 0)).into()
+            });
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .child(stat(gpu.name.clone().into(), percent(gpu.utilization), cx))
+                    .child(stat("VRAM".into(), memory(gpu.memory.as_ref()), cx))
+                    .child(stat(tr(cx, keys::RESOURCE_TEMP), temp, cx)),
+            );
+        }
+        if sample.gpus.is_empty() {
+            panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_GPU_UNKNOWN)));
+        }
+        if sample.training_jobs.is_empty() {
+            if let Some(training) = &sample.training {
+                panel = panel.child(training_panel(training, state.training_history(&runtime.id, &training.job), key, cx));
+            }
+        } else {
+            for training in &sample.training_jobs {
+                let job_key = key_of(&(key, &training.job));
+                panel = panel.child(training_panel(training, state.training_history(&runtime.id, &training.job), job_key, cx));
+            }
+        }
+        if let Some(history) = state.resource_history(&runtime.id).filter(|h| h.len() > 1) {
+            let theme = cx.theme();
+            let rows = [("CPU", false), ("GPU (max)", true)].into_iter().map(|(label, gpu)| {
+                div().flex().flex_col().gap_1()
+                    .child(Caption::new(label))
+                    .child(div().flex().items_end().gap_0p5().children(history.iter().map(|(cpu, peak)| {
+                        let value = if gpu { *peak } else { *cpu };
+                        crate::ui::metrics::monitor_mark(
+                            crate::ui::metrics::monitor_chart_height(value.unwrap_or(0.0) / 100.0),
+                            if value.is_some() { theme.colors.accent } else { theme.colors.fg_subtle },
+                        )
+                    })))
+            });
+            panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_HISTORY))).children(rows);
+        }
+    }
+    panel.into_any_element()
+}
+
+fn training_panel(
+    training: &colab_playground_core::metrics::TrainingSnapshot,
+    history: Option<&colab_playground_core::metrics::TrainingHistory>,
+    key: u64,
+    cx: &App,
+) -> AnyElement {
+    let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
+    let numeric = |n: Option<f64>| -> SharedString {
+        n.map_or_else(unknown, |v| format!("{v:.6}").into())
+    };
+    let epoch: SharedString = match (training.epoch, training.epochs) {
+        (Some(e), Some(n)) => format!("{e}/{n}").into(),
+        (Some(e), None) => e.to_string().into(),
+        _ => unknown(),
+    };
+    let state_key = match training.state.as_str() {
+        "running" => keys::TRAIN_RUNNING,
+        "completed" => keys::TRAIN_COMPLETED,
+        "failed" => keys::TRAIN_FAILED,
+        _ => keys::TRAIN_PAUSED,
+    };
+    let mut panel = div().flex().flex_col().gap_2()
+        .child(Caption::new(tr(cx, keys::TRAIN_TITLE)))
+        .child(format!("{} · {}", training.job, tr(cx, state_key)))
+        .child(Caption::new(tr(cx, keys::TRAIN_REPORTED)))
+        .child(format!("Unix: {}", training.reported_at))
+        .child(div().flex().flex_wrap().gap_4()
+            .child(stat("Epoch".into(), epoch, cx))
+            .child(stat("Loss".into(), numeric(training.loss), cx))
+            .child(stat("Val loss".into(), numeric(training.val_loss), cx))
+            .child(stat("Learning rate".into(), numeric(training.learning_rate), cx)));
+    if let (Some(epoch), Some(total)) = (training.epoch, training.epochs) {
+        if total > 0 {
+            let fraction = (f64::from(epoch) / f64::from(total)).clamp(0.0, 1.0);
+            let colors = &cx.theme().colors;
+            panel = panel
+                .child(Caption::new(format!("{:.1}%", fraction * 100.0)))
+                .child(div().flex().gap_0p5().children((0..20).map(|index| {
+                    let active = f64::from(index + 1) / 20.0 <= fraction;
+                    crate::ui::metrics::monitor_mark(
+                        crate::ui::metrics::monitor_bar_height(),
+                        if active { colors.success } else { colors.fg_subtle },
+                    )
+                })));
+        }
+    }
+    if let Some(history) = history {
+        let average = history.seconds_per_epoch()
+            .filter(|seconds| *seconds <= 31_536_000.0)
+            .map(|seconds| format::duration(cx, std::time::Duration::from_secs_f64(seconds)))
+            .unwrap_or_else(unknown);
+        let eta = history.remaining(training)
+            .map(|duration| format::duration(cx, duration))
+            .unwrap_or_else(unknown);
+        panel = panel.child(div().flex().flex_wrap().gap_4()
+            .child(stat(tr(cx, keys::TRAIN_EPOCH_TIME), average, cx))
+            .child(stat(tr(cx, keys::TRAIN_ETA), eta, cx)));
+        if history.points().len() > 1 {
+            let colors = &cx.theme().colors;
+            // Separate scales for loss/validation loss, including negative values.
+            for (label, validation) in [("Loss", false), ("Val loss", true)] {
+                let values: Vec<_> = history.points().iter().map(|point| {
+                    if validation { point.val_loss } else { point.loss }
+                }).collect();
+                let min = values.iter().flatten().copied().reduce(f64::min);
+                let max = values.iter().flatten().copied().reduce(f64::max);
+                if let (Some(min), Some(max)) = (min, max) {
+                    let span = max - min;
+                    panel = panel.child(Caption::new(format!("{label} · {min:.4} – {max:.4}")))
+                        .child(div().flex().items_end().gap_0p5().children(values.into_iter().map(|value| {
+                            let ratio = value.map(|v| if span.is_finite() && span > 0.0 {
+                                (v - min) / span
+                            } else { 0.5 });
+                            crate::ui::metrics::monitor_mark(
+                                crate::ui::metrics::monitor_chart_height(ratio.unwrap_or(0.0)),
+                                if ratio.is_some() { colors.accent } else { colors.fg_subtle },
+                            )
+                        })));
+                }
+            }
+            panel = panel.child(Caption::new(tr(cx, keys::TRAIN_HISTORY_NOTE)));
+        }
+    }
+    if let Some(path) = &training.checkpoint {
+        panel = panel
+            .child(Caption::new(tr(cx, keys::TRAIN_CHECKPOINT)))
+            .child(div().flex().items_center().gap_2()
+                .child(div().flex_1().min_w_0().child(path.clone()))
+                .child(CopyButton::new(
+                    SharedString::from(format!("copy-checkpoint-{key}")),
+                    path.clone(),
+                )));
+    }
+    panel.into_any_element()
+}
+
 fn actions(
     runtime: &Runtime,
     label: &str,
@@ -314,6 +535,17 @@ fn actions(
             .into_any_element();
     }
     let named = runtime.id.name.is_some();
+    if named && runtime.managed {
+        let tools = handle.clone();
+        let selected = target.clone();
+        row = row.child(Button::new(
+            SharedString::from(format!("runtime-tools-{key}")),
+            tr(cx, keys::TOOLS_QUICK_OPEN),
+        )
+        .size(ControlSize::Sm)
+        .disabled(stopping || state.is_busy(Op::RunTemplate))
+        .on_click(move |_, _, cx| tools.update(cx, |state, cx| state.open_runtime_tools(selected.clone(), cx))));
+    }
     // Actions that cannot apply are left out; only forwarding stays visible (disabled, with
     // the reason) on runtimes this app cannot address by name.
     if named && runtime.auto_stop_at.is_some() {
@@ -404,7 +636,12 @@ fn actions(
 /// One forward: state, address (copy, open) and close.
 pub fn forward_row(tunnel: &TunnelInfo, handle: &Entity<AppState>, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let url = local_url(&tunnel.spec);
+    let ssh = tunnel.spec.remote_port == 22;
+    let url = if ssh {
+        format!("127.0.0.1:{}", tunnel.spec.local_port)
+    } else {
+        local_url(&tunnel.spec)
+    };
     let (text, tone) = match &tunnel.state {
         TunnelState::Starting => (tr(cx, keys::TUNNEL_STARTING), Tone::Info),
         TunnelState::Up => match tunnel.healthy {
@@ -438,7 +675,51 @@ pub fn forward_row(tunnel: &TunnelInfo, handle: &Entity<AppState>, cx: &App) -> 
                 .font_family(theme.mono_family.clone())
                 .child(format!("{url} → {}", tunnel.spec.remote_port)),
         );
-    if !terminal {
+    if ssh && matches!(&tunnel.state, TunnelState::Up) {
+        let port = tunnel.spec.local_port;
+        let alias = format!("colab-local-{port}");
+        let config = format!(
+            "Host {alias}\n    HostName 127.0.0.1\n    Port {port}\n    User root\n    HostKeyAlias {alias}\n"
+        );
+        let launchers = [
+            ("terminal", keys::TOOLS_OPEN_TERMINAL),
+            ("files", keys::TOOLS_OPEN_FILES),
+            ("vscode", keys::TOOLS_OPEN_VSCODE),
+        ];
+        let native = cfg!(target_os = "linux");
+        let tools = launchers.into_iter().map(|(tool, label)| {
+            let open = handle.clone();
+            Button::new(SharedString::from(format!("launch-{tool}-{}", id.0)), tr(cx, label))
+                .size(ControlSize::Sm)
+                .on_click(move |_, _, cx| open.update(cx, |state, cx| state.launch_ssh_tool(id, tool, cx)))
+        });
+        row = row.child(
+            div().flex().flex_col().gap_1()
+                .child(Caption::new(tr(cx, keys::TOOLS_SSH_NOTE)))
+                .children(native.then(|| div().flex().flex_wrap().gap_2().children(tools)))
+                .child(div().flex().flex_wrap().gap_2().items_center()
+                    .child(Caption::new("SSH"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-ssh-{}", id.0)),
+                        format!("ssh -p {port} root@127.0.0.1"),
+                    ))
+                    .child(Caption::new("SFTP"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-sftp-{}", id.0)),
+                        format!("sftp -P {port} root@127.0.0.1"),
+                    ))
+                    .child(Caption::new("VS Code · SSH config"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-vscode-config-{}", id.0)),
+                        config,
+                    ))
+                    .child(Caption::new("VS Code · CLI"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-vscode-{}", id.0)),
+                        format!("code --remote ssh-remote+{alias} /content"),
+                    ))),
+        );
+    } else if !terminal && !ssh {
         row = row
             .child(CopyButton::new(
                 SharedString::from(format!("copy-tunnel-{}", id.0)),

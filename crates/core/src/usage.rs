@@ -175,6 +175,44 @@ pub struct BalancePoint {
     pub balance_cu: f64,
 }
 
+/// A bounded, chronological view for the account history chart.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BalanceTrend {
+    pub points: Vec<BalancePoint>,
+    pub elapsed: Duration,
+    /// Latest balance minus the first balance; not a measure of spend.
+    pub net_change_cu: f64,
+}
+
+impl BalanceTrend {
+    /// Ignore invalid balances and duplicate timestamps; keep the most recent samples.
+    pub fn recent(points: &[BalancePoint], limit: usize) -> Option<Self> {
+        if limit < 2 {
+            return None;
+        }
+        let mut valid = BTreeMap::new();
+        for point in points {
+            if point.balance_cu.is_finite() && point.balance_cu >= 0.0 {
+                valid.insert(point.at, *point);
+            }
+        }
+        let mut points: Vec<_> = valid.into_values().rev().take(limit).collect();
+        points.reverse();
+        let first = points.first()?;
+        let last = points.last()?;
+        if points.len() < 2 {
+            return None;
+        }
+        let elapsed = last.at.duration_since(first.at).ok()?;
+        let net_change_cu = last.balance_cu - first.balance_cu;
+        Some(Self {
+            points,
+            elapsed,
+            net_change_cu,
+        })
+    }
+}
+
 /// A bounded history of balances (oldest dropped first).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BalanceHistory {
@@ -602,6 +640,40 @@ mod tests {
         assert_eq!(s.balance_cu, 50.0);
         assert_eq!(a.last_attempt, Some(t(60)));
         assert!(!s.is_fresh(t(61), Duration::from_secs(300)));
+    }
+
+    #[test]
+    fn trend_is_bounded_chronological_and_reports_net_change() {
+        let points = [
+            BalancePoint {
+                at: t(30),
+                balance_cu: 80.0,
+            },
+            BalancePoint {
+                at: t(10),
+                balance_cu: 100.0,
+            },
+            BalancePoint {
+                at: t(20),
+                balance_cu: 70.0,
+            },
+            BalancePoint {
+                at: t(20),
+                balance_cu: 75.0,
+            },
+            BalancePoint {
+                at: t(40),
+                balance_cu: f64::NAN,
+            },
+        ];
+        let trend = BalanceTrend::recent(&points, 2).unwrap();
+        assert_eq!(trend.points.len(), 2);
+        assert_eq!(trend.points[0].balance_cu, 75.0);
+        assert_eq!(trend.points[1].balance_cu, 80.0);
+        assert_eq!(trend.net_change_cu, 5.0);
+        assert_eq!(trend.elapsed, Duration::from_secs(10));
+        assert!(BalanceTrend::recent(&points, 1).is_none());
+        assert!(BalanceTrend::recent(&[], 24).is_none());
     }
 
     #[test]

@@ -51,6 +51,7 @@ pub fn language_label(pref: LanguagePref, state: &AppState, cx: &App) -> SharedS
         LanguagePref::ZhTw => tr(cx, keys::LANG_ZH_TW),
         LanguagePref::JaJp => tr(cx, keys::LANG_JA_JP),
         LanguagePref::KoKr => tr(cx, keys::LANG_KO_KR),
+        LanguagePref::ViVn => tr(cx, keys::LANG_VI_VN),
     }
 }
 
@@ -69,6 +70,8 @@ pub fn render(state: &AppState, handle: &Entity<AppState>, inputs: &Inputs, cx: 
         .child(super::defaults::defaults_section(state, handle, cx))
         .children((!host_first).then(host))
         .child(control(state, handle, cx))
+        .child(monitor_archive(state, handle, cx))
+        .child(telegram(state, handle, cx))
         .child(about(state, handle, cx))
 }
 
@@ -132,6 +135,62 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
         })
 }
 
+fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
+    let toggle = handle.clone();
+    let sync = handle.clone();
+    let sqlite = handle.clone();
+    SettingsSection::new(tr(cx, keys::ARCHIVE_TITLE)).row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO))
+            .description(tr(cx, keys::ARCHIVE_NOTE))
+            .control(
+                Switch::new("monitor-auto-archive", state.settings().monitor_auto_archive)
+                    .name(tr(cx, keys::ARCHIVE_AUTO))
+                    .disabled(state.store().dir().is_none())
+                    .on_change(move |on, _, cx| {
+                        toggle.update(cx, |state, cx| state.set_monitor_auto_archive(on, cx))
+                    }),
+            ),
+    )
+    .row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO_SQLITE))
+            .description(tr(cx, keys::ARCHIVE_AUTO_SQLITE_NOTE))
+            .control(
+                Switch::new("monitor-auto-sqlite", state.settings().monitor_auto_sqlite)
+                    .name(tr(cx, keys::ARCHIVE_AUTO_SQLITE))
+                    .disabled(!cfg!(unix) || !state.settings().monitor_auto_archive || state.store().dir().is_none())
+                    .on_change(move |on, _, cx| {
+                        sqlite.update(cx, |state, cx| state.set_monitor_auto_sqlite(on, cx))
+                    }),
+            ),
+    )
+    .row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_SYNC))
+            .description(tr(cx, keys::ARCHIVE_SYNC_NOTE))
+            .control(Button::new("monitor-sync", tr(cx, keys::ARCHIVE_SYNC))
+                .disabled(!cfg!(unix) || state.store().dir().is_none() || state.is_busy(crate::state::Op::SyncMonitor))
+                .on_click(move |_, _, cx| sync.update(cx, |state, cx| state.sync_monitor_archive(cx)))),
+    )
+}
+
+fn telegram(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
+    let test = handle.clone();
+    let toggle = handle.clone();
+    SettingsSection::new("Telegram")
+        .description(tr(cx, keys::TELEGRAM_SETTINGS))
+        .row(SettingsRow::new(tr(cx, keys::TELEGRAM_EVENTS))
+            .description(tr(cx, keys::TELEGRAM_EVENTS_NOTE))
+            .control(Switch::new("telegram-plugin-events", state.settings().telegram_plugin_events)
+                .name(tr(cx, keys::TELEGRAM_EVENTS))
+                .on_change(move |on, _, cx| toggle.update(cx, |state, cx| state.set_telegram_plugin_events(on, cx)))))
+        .row(
+            SettingsRow::new(tr(cx, keys::TELEGRAM_TEST))
+                .description(tr(cx, keys::TELEGRAM_ENV))
+                .control(Button::new("telegram-test", tr(cx, keys::TELEGRAM_TEST))
+                    .disabled(state.is_busy(crate::state::Op::Telegram))
+                    .on_click(move |_, _, cx| test.update(cx, |state, cx| state.test_telegram(cx)))),
+        )
+}
+
 fn general(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let choices =
@@ -165,6 +224,15 @@ fn general(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
             SettingsRow::new(tr(cx, keys::SETTINGS_APPEARANCE_TITLE))
                 .description(tr(cx, keys::SETTINGS_APPEARANCE_DESCRIPTION))
                 .control(tagged(APPEARANCE_SELECTOR, appearance)),
+        )
+        .row(
+            SettingsRow::new(tr(cx, keys::UI_PRESET))
+                .description(tr(cx, keys::UI_PRESET_NOTE))
+                .control({
+                    let preset = handle.clone();
+                    Button::new("vi-dark-preset", tr(cx, keys::HOST_APPLY))
+                        .on_click(move |_, _, cx| preset.update(cx, |state, cx| state.apply_vietnamese_dark(cx)))
+                }),
         )
         .row(tray_row(state, handle, cx))
 }

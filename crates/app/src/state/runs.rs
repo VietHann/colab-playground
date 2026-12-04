@@ -191,6 +191,31 @@ impl AppState {
         );
     }
 
+    /// Open the bundled tools form for the exact existing runtime, never a new VM.
+    pub fn open_runtime_tools(&mut self, target: colab_playground_core::backend::RuntimeRef, cx: &mut Context<Self>) {
+        if !self.runtime(&target).is_some_and(|r| r.managed && r.on_active_account && r.id.name.is_some()) {
+            return;
+        }
+        self.navigate(Route::Plugins, cx);
+        self.run_backend(
+            Op::RunTemplate,
+            cx,
+            |backend, _| backend.plugin_run_template(colab_playground_core::plugins::RUNTIME_TOOLS_ID),
+            move |state, result, cx| {
+                if state.route() == Route::Plugins && state.runtime(&target).is_some_and(|r| r.managed && r.on_active_account) {
+                    match result {
+                        Ok(template) => {
+                            state.fill_run_form(template, cx);
+                            state.pick_run_target(target.name.clone(), cx);
+                        }
+                        Err(error) => state.toast_error(&error, cx),
+                    }
+                }
+                cx.notify();
+            },
+        );
+    }
+
     fn fill_run_form(&mut self, template: PluginRunSpec, cx: &mut Context<Self>) {
         let Some(info) = self.plugin(&template.plugin).cloned() else {
             return;
@@ -450,6 +475,20 @@ impl AppState {
             cx.notify();
             return false;
         }
+        if form.plugin == colab_playground_core::plugins::RUNTIME_TOOLS_ID
+            && !form.existing.as_ref().is_some_and(|name| {
+                self.runtimes().ready().is_some_and(|view| view.runtimes.iter().any(|r| {
+                    r.managed && r.on_active_account && r.id.name.as_ref() == Some(name)
+                        && form.existing_account.as_ref() == Some(&r.id.account)
+                }))
+            })
+        {
+            if let Some(form) = &mut self.run_form {
+                form.error = Some(Error::invalid("target", "select an existing runtime"));
+            }
+            cx.notify();
+            return false;
+        }
         let target = match &form.existing {
             Some(name) => RunTarget::Existing { name: name.clone() },
             None => {
@@ -670,6 +709,18 @@ impl AppState {
             self.toast_done(tr_args(cx, keys::RUN_READY_TOAST, &[("name", &name)]), cx);
             if !reattached {
                 self.count_ready(cx);
+            }
+        }
+        if !reattached {
+            use colab_playground_core::telegram::Notice;
+            let notice = self.plugin_run.as_ref().and_then(|run| match &run.phase {
+                RunPhase::Ready(_) => Some(Notice::PluginReady),
+                RunPhase::Failed(_) => Some(Notice::PluginFailed),
+                RunPhase::Cancelled => Some(Notice::PluginCancelled),
+                _ => None,
+            });
+            if let Some(notice) = notice {
+                self.notify_plugin_outcome(notice, cx);
             }
         }
         for spec in forwards {

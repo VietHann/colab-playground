@@ -2,8 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/vi-localization]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -59,6 +60,9 @@ jobs:
             if [ "$other" = 0 ]; then echo "skip=$all" >> "$GITHUB_OUTPUT"; fi
             exit 0
           fi
+
+          # Development-branch pushes and manual runs must not reuse main's checks.
+          [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ] || exit 0
 
           # A push to main: the pull request it squash-merged.
           read -r number head < <(gh api "repos/$REPO/commits/$SHA/pulls" \
@@ -120,6 +124,9 @@ jobs:
       # gpui's Wayland and X11 backends link xkbcommon and fontconfig (same list as Ely's CI).
       - run: sudo apt-get update && sudo apt-get install -y libxkbcommon-x11-dev libfontconfig-dev
         if: env.BUILD == 'true'
+      - name: Python helper unit tests (no live services)
+        if: env.BUILD == 'true'
+        run: python3 -m unittest discover -s scripts -p 'test_*.py' -v
       - run: cargo fmt --all -- --check
         if: env.BUILD == 'true'
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
