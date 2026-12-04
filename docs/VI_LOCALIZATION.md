@@ -1,7 +1,16 @@
 # Việt hóa Colab Playground
 
-Bản thử nghiệm: 251/735 chuỗi gốc được dịch, phần còn lại giữ tiếng Anh. Ngôn ngữ mặc định vẫn theo hệ điều hành. Ely có vi-VN. Chưa chạy Rust CI và kiểm tra giao diện. Không thay đổi OAuth, runtime hay giới hạn CU.
+Đã hoàn tất bản dịch danh mục giao diện ứng dụng: 736 khóa, 695 chuỗi khác bản tiếng Anh và 41 chuỗi giữ nguyên có chủ đích (tên sản phẩm, tên riêng, đơn vị, mã kỹ thuật và định dạng). Kiểm tra tĩnh: không thiếu khóa hoặc biến nội suy. Ely hỗ trợ vi-VN. Chưa xác nhận bản dựng Rust, lint và kiểm tra giao diện thực tế; không công bố bản phát hành cho đến khi vượt qua kiểm thử.
 
-Trước khi hợp nhất: dịch phần còn lại, giữ biến nội suy và cảnh báo chi phí/quyền truy cập; chạy cargo fmt --all, cargo test -p colab-playground, CI và thử chế độ mock trên Ubuntu. Giữ MIT và ghi công upstream.
+Ngôn ngữ mặc định theo hệ điều hành; chọn Tiếng Việt trong Settings → Language hoặc dùng locale vi-VN. Không thay đổi OAuth, runtime hoặc giới hạn CU. Giữ MIT và ghi công upstream.
 
-Lộ trình: hồ sơ xác thực độc lập theo hỗ trợ CLI, giám sát CU và GPU/CPU/RAM/VRAM, job training/log/checkpoint/resume, SSH/VS Code, tệp từ xa, thông báo tùy chọn và đóng gói Linux. Tuân thủ giới hạn dịch vụ. Chỉ phát hành sau kiểm thử.
+## Kiểm thử trước khi hợp nhất
+- Chạy cargo fmt --all, cargo test -p colab-playground và CI.
+- Thử chế độ mock trên Ubuntu, chuyển đổi ngôn ngữ, kiểm tra dấu tiếng Việt, độ rộng hộp thoại, thông báo lỗi và lưu cấu hình.
+- Kiểm tra các chuỗi ngoài danh mục, ví dụ log backend, tài liệu plugin và mô tả từ dịch vụ bên ngoài.
+
+## Lộ trình nâng cấp
+- Hồ sơ xác thực độc lập theo khả năng hỗ trợ của CLI chính thức; tuân thủ giới hạn dịch vụ.
+- Giám sát CU và GPU/CPU/RAM/VRAM, lịch sử tiêu thụ.
+- Quản lý job training, log, checkpoint/resume, SSH/VS Code, tệp từ xa.
+- Thông báo tùy chọn, giao diện tối gọn, đóng gói Linux. Chỉ phát hành sau kiểm thử.
