@@ -198,6 +198,7 @@ fn listing(
         );
     }
     page = page.child(totals(state, handle, cx));
+    page = page.child(Caption::new(tr(cx, keys::ACCOUNT_PROFILE_NOTE)));
     page = page.children(unmanaged_warning(state, handle, cx));
     let busy = state.is_busy(Op::Switch) || state.is_busy(Op::Remove);
     page.children(

@@ -19,7 +19,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div,
+    SharedString, StatefulInteractiveElement, Styled, div, px,
 };
 
 use crate::{
@@ -287,11 +287,25 @@ fn resources(
     .on_click(move |_, _, cx| {
         refresh.update(cx, |state, cx| state.refresh_resources(target.clone(), cx))
     });
+    let watch = handle.clone();
+    let watch_target = runtime.id.clone();
+    let watching = state.watching_resources(&runtime.id);
+    let toggle = Button::new(
+        SharedString::from(format!("resource-watch-{key}")),
+        tr(cx, if watching { keys::RESOURCE_WATCH_OFF } else { keys::RESOURCE_WATCH_ON }),
+    )
+    .size(ControlSize::Sm)
+    .on_click(move |_, _, cx| {
+        watch.update(cx, |state, cx| state.toggle_resource_watch(watch_target.clone(), cx))
+    });
     let mut panel = div()
         .flex()
         .flex_col()
         .gap_2()
-        .child(tagged(format!("runtime-resources {}", runtime_label(runtime)), button));
+        .child(div().flex().flex_wrap().gap_2()
+            .child(tagged(format!("runtime-resources {}", runtime_label(runtime)), button))
+            .child(toggle))
+        .child(Caption::new(tr(cx, keys::RESOURCE_WATCH_NOTE)));
     if let Some((at, sample)) = state.resource_sample(&runtime.id) {
         let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
         let percent = |p: Option<f64>| -> SharedString {
@@ -338,6 +352,56 @@ fn resources(
         if sample.gpus.is_empty() {
             panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_GPU_UNKNOWN)));
         }
+        if let Some(training) = &sample.training {
+            panel = panel.child(training_panel(training, cx));
+        }
+        if let Some(history) = state.resource_history(&runtime.id).filter(|h| h.len() > 1) {
+            let theme = cx.theme();
+            let rows = [("CPU", false), ("GPU (max)", true)].into_iter().map(|(label, gpu)| {
+                div().flex().flex_col().gap_1()
+                    .child(Caption::new(label))
+                    .child(div().flex().items_end().gap_0p5().children(history.iter().map(|(cpu, peak)| {
+                        let value = if gpu { *peak } else { *cpu };
+                        div().flex_1().h(px(value.map_or(2.0, |p| (p * 0.4 + 2.0) as f32)))
+                            .bg(if value.is_some() { theme.colors.accent } else { theme.colors.fg_subtle })
+                            .rounded_sm()
+                    })))
+            });
+            panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_HISTORY))).children(rows);
+        }
+    }
+    panel.into_any_element()
+}
+
+fn training_panel(training: &colab_playground_core::metrics::TrainingSnapshot, cx: &App) -> AnyElement {
+    let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
+    let numeric = |n: Option<f64>| -> SharedString {
+        n.map_or_else(unknown, |v| format!("{v:.6}").into())
+    };
+    let epoch: SharedString = match (training.epoch, training.epochs) {
+        (Some(e), Some(n)) => format!("{e}/{n}").into(),
+        (Some(e), None) => e.to_string().into(),
+        _ => unknown(),
+    };
+    let state_key = match training.state.as_str() {
+        "running" => keys::TRAIN_RUNNING,
+        "completed" => keys::TRAIN_COMPLETED,
+        "failed" => keys::TRAIN_FAILED,
+        _ => keys::TRAIN_PAUSED,
+    };
+    let mut panel = div().flex().flex_col().gap_2()
+        .child(Caption::new(tr(cx, keys::TRAIN_TITLE)))
+        .child(format!("{} · {}", training.job, tr(cx, state_key)))
+        .child(Caption::new(tr(cx, keys::TRAIN_REPORTED)))
+        .child(format!("Unix: {}", training.reported_at))
+        .child(div().flex().flex_wrap().gap_4()
+            .child(stat("Epoch".into(), epoch, cx))
+            .child(stat("Loss".into(), numeric(training.loss), cx))
+            .child(stat("Val loss".into(), numeric(training.val_loss), cx))
+            .child(stat("Learning rate".into(), numeric(training.learning_rate), cx)));
+    if let Some(path) = &training.checkpoint {
+        panel = panel.child(Caption::new(tr(cx, keys::TRAIN_CHECKPOINT)))
+            .child(path.clone());
     }
     panel.into_any_element()
 }

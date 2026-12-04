@@ -690,6 +690,18 @@ impl Backend for MockBackend {
                 total_mib: 65536,
             }),
             gpus,
+            training: Some(crate::metrics::TrainingSnapshot {
+                job: "demo-training".into(),
+                state: "running".into(),
+                epoch: Some(4),
+                epochs: Some(200),
+                loss: Some(0.5),
+                val_loss: Some(0.6),
+                learning_rate: Some(0.0001),
+                checkpoint: Some("/content/checkpoints/last.pt".into()),
+                reported_at: self.now_().duration_since(SystemTime::UNIX_EPOCH)
+                    .unwrap_or_default().as_secs(),
+            }),
         })
     }
 

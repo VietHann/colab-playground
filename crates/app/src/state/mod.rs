@@ -455,6 +455,9 @@ impl AppState {
         if self.route != route {
             log::info!("app: route {:?} -> {route:?}", self.route);
             self.route = route;
+            if route != Route::Sessions {
+                self.stop_resource_watch();
+            }
             if route != Route::Settings {
                 self.settings_focus = None;
             }

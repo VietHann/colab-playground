@@ -5,7 +5,7 @@
 //! ended runtimes with the reason, for the reason to stay visible.
 
 use std::{
-    collections::{BTreeMap, HashMap},
+    collections::{BTreeMap, HashMap, VecDeque},
     time::{Duration, SystemTime},
 };
 
@@ -43,6 +43,9 @@ pub struct SessionsState {
     pub(crate) tunnels: BTreeMap<TunnelId, TunnelInfo>,
     pub(crate) guard_error: Option<Error>,
     pub(crate) resources: HashMap<RuntimeRef, (SystemTime, colab_playground_core::metrics::ResourceSample)>,
+    resource_history: HashMap<RuntimeRef, VecDeque<(Option<f64>, Option<f64>)>>,
+    resource_watch: Option<RuntimeRef>,
+    resource_ticks: u8,
 }
 
 /// A runtime that ended while the app watched, and why.
@@ -113,6 +116,54 @@ impl AppState {
         self.sessions.resources.get(target)
     }
 
+    pub fn resource_history(&self, target: &RuntimeRef) -> Option<&VecDeque<(Option<f64>, Option<f64>)>> {
+        self.sessions.resource_history.get(target)
+    }
+
+    pub fn watching_resources(&self, target: &RuntimeRef) -> bool {
+        self.sessions.resource_watch.as_ref() == Some(target)
+    }
+
+    pub fn stop_resource_watch(&mut self) {
+        self.sessions.resource_watch = None;
+        self.sessions.resource_ticks = 0;
+    }
+
+    pub fn toggle_resource_watch(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        if self.watching_resources(&target) {
+            self.stop_resource_watch();
+        } else if self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some()) {
+            self.sessions.resource_watch = Some(target.clone());
+            self.sessions.resource_ticks = 0;
+            self.refresh_resources(target, cx);
+        }
+        cx.notify();
+    }
+
+    /// Existing five-second poller, at most one explicit opt-in target every 30 seconds.
+    pub(crate) fn resource_watch_tick(&mut self, cx: &mut Context<Self>) {
+        let Some(target) = self.sessions.resource_watch.clone() else {
+            return;
+        };
+        if self.route() != crate::route::Route::Sessions
+            || self.window_hidden()
+            || !self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some())
+            || self.is_stopping(&target)
+        {
+            self.stop_resource_watch();
+            cx.notify();
+            return;
+        }
+        if self.is_busy(Op::Resources) {
+            return;
+        }
+        self.sessions.resource_ticks += 1;
+        if self.sessions.resource_ticks >= 6 {
+            self.sessions.resource_ticks = 0;
+            self.refresh_resources(target, cx);
+        }
+    }
+
     pub fn refresh_resources(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
         if self.is_busy(Op::Resources)
             || self.is_stopping(&target)
@@ -134,9 +185,20 @@ impl AppState {
                 if state.runtime(&target).is_some_and(|r| r.on_active_account) {
                     match result {
                         Ok(sample) => {
+                            let gpu = sample.1.gpus.iter().filter_map(|g| g.utilization).reduce(f64::max);
+                            let history = state.sessions.resource_history.entry(target.clone()).or_default();
+                            history.push_back((sample.1.cpu_percent, gpu));
+                            if history.len() > 60 {
+                                history.pop_front();
+                            }
                             state.sessions.resources.insert(target, sample);
                         }
-                        Err(error) => state.toast_error(&error, cx),
+                        Err(error) => {
+                            if state.watching_resources(&target) {
+                                state.stop_resource_watch();
+                            }
+                            state.toast_error(&error, cx);
+                        }
                     }
                 }
                 cx.notify();
@@ -224,6 +286,7 @@ impl AppState {
                             view.runtimes.iter().map(|runtime| &runtime.id).collect();
                         state.sessions.warnings.retain(|key, _| live.contains(&key));
                         state.sessions.resources.retain(|key, _| live.contains(&key));
+                        state.sessions.resource_history.retain(|key, _| live.contains(&key));
                         state
                             .sessions
                             .stop_failures
@@ -651,6 +714,10 @@ impl AppState {
     fn forget_runtime(&mut self, target: &RuntimeRef) {
         self.sessions.warnings.remove(target);
         self.sessions.resources.remove(target);
+        self.sessions.resource_history.remove(target);
+        if self.watching_resources(target) {
+            self.stop_resource_watch();
+        }
         self.sessions.stop_failures.remove(target);
         self.sessions.tunnels.retain(|_, tunnel| {
             !(tunnel.spec.account == target.account

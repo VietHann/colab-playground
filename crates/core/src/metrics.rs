@@ -22,10 +22,52 @@ pub struct ResourceSample {
     pub ram: Option<Memory>,
     pub disk: Option<Memory>,
     pub gpus: Vec<Gpu>,
+    #[serde(default)]
+    pub training: Option<TrainingSnapshot>,
+}
+
+/// Opt-in structured training metadata written by the user's training script.
+/// This is the last reported state, not proof the process is still alive.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TrainingSnapshot {
+    pub job: String,
+    pub state: String,
+    pub epoch: Option<u32>,
+    pub epochs: Option<u32>,
+    pub loss: Option<f64>,
+    pub val_loss: Option<f64>,
+    pub learning_rate: Option<f64>,
+    pub checkpoint: Option<String>,
+    pub reported_at: u64,
+}
+
+impl TrainingSnapshot {
+    fn checked(mut self) -> Option<Self> {
+        if self.job.is_empty()
+            || self.job.len() > 128
+            || self.job.chars().any(char::is_control)
+            || !matches!(self.state.as_str(), "running" | "completed" | "failed" | "paused")
+        {
+            return None;
+        }
+        if self.epochs == Some(0) || matches!((self.epoch, self.epochs), (Some(e), Some(n)) if e > n) {
+            self.epoch = None;
+            self.epochs = None;
+        }
+        self.loss = self.loss.filter(|v| v.is_finite());
+        self.val_loss = self.val_loss.filter(|v| v.is_finite());
+        self.learning_rate = self.learning_rate.filter(|v| v.is_finite() && *v >= 0.0);
+        self.checkpoint = self.checkpoint.filter(|p| {
+            p.starts_with("/content/") && p.len() <= 512 && !p.chars().any(char::is_control)
+                && !p.split('/').any(|part| part == "..")
+        });
+        Some(self)
+    }
 }
 
 impl ResourceSample {
-    pub fn from_json(value: serde_json::Value) -> crate::Result<Self> {
+    pub fn from_json(mut value: serde_json::Value) -> crate::Result<Self> {
+        let training = value.as_object_mut().and_then(|map| map.remove("training"));
         let mut sample: Self = serde_json::from_value(value)
             .map_err(|error| crate::Error::new(crate::ErrorKind::Parse).detail(error.to_string()))?;
         let percent = |v: f64| v.is_finite() && (0.0..=100.0).contains(&v);
@@ -38,6 +80,9 @@ impl ResourceSample {
             gpu.memory = gpu.memory.take().filter(memory);
             gpu.temperature = gpu.temperature.filter(|v| v.is_finite());
         }
+        sample.training = training
+            .and_then(|v| serde_json::from_value::<TrainingSnapshot>(v).ok())
+            .and_then(TrainingSnapshot::checked);
         Ok(sample)
     }
 }
@@ -45,7 +90,7 @@ impl ResourceSample {
 /// A short Linux probe with no dependency installation, files or background process.
 /// It only runs after an explicit request, not as a keep-alive.
 pub const PROBE: &str = r#"def _cpg_resource_sample():
-    import json, shutil, subprocess, time
+    import json, os, shutil, stat, subprocess, time
     result = {"cpu_percent": None, "ram": None, "disk": None, "gpus": []}
     def cpu():
         with open("/proc/stat") as f:
@@ -89,6 +134,22 @@ pub const PROBE: &str = r#"def _cpg_resource_sample():
                 result["gpus"].append({"name": f[0], "utilization": number(f[1]), "memory": mem, "temperature": number(f[4])})
     except (OSError, subprocess.TimeoutExpired):
         pass
+    # Read only the small opt-in status file; do not read checkpoints or arbitrary logs.
+    try:
+        fd = os.open("/content/.colab-playground/training.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as f:
+            info = os.fstat(f.fileno())
+            if stat.S_ISREG(info.st_mode) and info.st_size <= 16384:
+                raw = f.read(16385)
+                if len(raw) <= 16384:
+                    data = json.loads(raw)
+                    if isinstance(data, dict):
+                        fields = ("job", "state", "epoch", "epochs", "loss", "val_loss", "learning_rate", "checkpoint", "reported_at")
+                        selected = {k: data[k] for k in fields if k in data}
+                        json.dumps(selected, allow_nan=False)
+                        result["training"] = selected
+    except (OSError, ValueError, TypeError):
+        pass
     print("__CPG_RESULT__ " + json.dumps(result, allow_nan=False))
 _cpg_resource_sample()
 del _cpg_resource_sample
@@ -97,6 +158,20 @@ del _cpg_resource_sample
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn training_metadata_is_optional_and_validated() {
+        let mut data = serde_json::json!({
+            "cpu_percent": 10, "ram": null, "disk": null, "gpus": [],
+            "training": {"job": "baseline", "state": "running", "epoch": 4,
+                         "epochs": 200, "loss": 0.5, "learning_rate": 0.0001,
+                         "reported_at": 123, "checkpoint": "/content/checkpoints/last.pt"}
+        });
+        let sample = ResourceSample::from_json(data.clone()).unwrap();
+        assert_eq!(sample.training.unwrap().epoch, Some(4));
+        data["training"]["state"] = serde_json::json!("unknown");
+        assert!(ResourceSample::from_json(data).unwrap().training.is_none());
+    }
 
     #[test]
     fn invalid_and_missing_values_do_not_become_zero() {

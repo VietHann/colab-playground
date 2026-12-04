@@ -361,6 +361,7 @@ impl AppState {
         if signing_in || !has_accounts || self.ops.pausing_poll() {
             return;
         }
+        self.resource_watch_tick(cx);
         self.refresh_usage(false, cx);
     }
 }
