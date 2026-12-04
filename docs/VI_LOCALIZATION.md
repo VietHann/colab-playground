@@ -19,3 +19,8 @@ Ngôn ngữ mặc định theo hệ điều hành; chọn Tiếng Việt trong S
 - Hai manifest plugin tích hợp (llama.cpp và notebook-job) đã có bản dịch vi-VN; log do worker sinh ra vẫn có thể bằng tiếng Anh.
 - Trang Tài khoản hiển thị tối đa 24 mẫu số dư CU gần nhất, thay đổi ròng và khoảng thời gian. Không tăng tần suất polling; không coi nạp tiền là mức tiêu thụ.
 - Đã bổ sung test Rust cho dữ liệu lịch sử và test UI mock; chưa chạy chúng.
+
+## Kiểm tra tài nguyên runtime
+- Nút kiểm tra thủ công cho runtime có tên thuộc tài khoản đang hoạt động. Hiển thị CPU, RAM, ổ đĩa, GPU, VRAM, nhiệt độ và thời điểm lấy mẫu.
+- Không polling tự động, không cài gói trên VM và không thay đổi xác thực, chính sách dừng hay hạn mức CU. Thiếu dữ liệu hiển thị chưa rõ, không giả định bằng 0.
+- Có dữ liệu mô phỏng và mã kiểm thử UI/core. Chưa chạy kiểm thử Rust hoặc thử với Colab thật.

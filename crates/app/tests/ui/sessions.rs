@@ -1449,3 +1449,29 @@ fn an_emptied_name_field_after_a_failed_attempt_starts_under_a_suggested_name(
     };
     assert!(outcome.name.starts_with("h100-"), "{}", outcome.name);
 }
+
+#[gpui::test]
+fn sampling_resources_is_explicit_and_shows_the_mock_reading(cx: &mut TestAppContext) {
+    let mut app = TestApp::new(cx);
+    on_sessions(&mut app);
+    let target = app.read(|state, _| {
+        state
+            .runtimes()
+            .ready()
+            .unwrap()
+            .runtimes
+            .iter()
+            .find(|r| r.on_active_account && r.id.name.is_some())
+            .unwrap()
+            .id
+            .clone()
+    });
+    assert!(app.read(|state, _| state.resource_sample(&target).is_none()));
+    let label = target.name.as_ref().unwrap();
+    app.click(&format!("runtime-resources {label}"));
+    assert!(app.read(|state, _| {
+        state
+            .resource_sample(&target)
+            .is_some_and(|(_, sample)| sample.cpu_percent == Some(25.0))
+    }));
+}

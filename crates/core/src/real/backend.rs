@@ -765,6 +765,16 @@ impl Backend for RealBackend {
             .as_deref()
             .ok_or_else(|| Error::invalid("name", "the session has no local name"))?;
         let (_guard, cli, state) = self.inner.cli_for(&target.account, cancel)?;
+        // Do not sample a different runtime if a local name has been reused.
+        let names = self.inner.state_names(&target.account, cancel);
+        if names
+            .as_ref()
+            .and_then(|names| names.get(&target.endpoint))
+            .map(String::as_str)
+            != Some(session)
+        {
+            return Err(Error::new(ErrorKind::SessionGone));
+        }
         let value = cli.exec_json(&state, session, &[], crate::metrics::PROBE, 20, cancel)?;
         crate::metrics::ResourceSample::from_json(value)
     }

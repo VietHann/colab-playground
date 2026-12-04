@@ -287,7 +287,11 @@ fn resources(
     .on_click(move |_, _, cx| {
         refresh.update(cx, |state, cx| state.refresh_resources(target.clone(), cx))
     });
-    let mut panel = div().flex().flex_col().gap_2().child(button);
+    let mut panel = div()
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(tagged(format!("runtime-resources {}", runtime_label(runtime)), button));
     if let Some((at, sample)) = state.resource_sample(&runtime.id) {
         let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
         let percent = |p: Option<f64>| -> SharedString {

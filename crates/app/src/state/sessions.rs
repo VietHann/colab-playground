@@ -116,7 +116,9 @@ impl AppState {
     pub fn refresh_resources(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
         if self.is_busy(Op::Resources)
             || self.is_stopping(&target)
-            || !self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some())
+            || !self
+                .runtime(&target)
+                .is_some_and(|r| r.on_active_account && r.id.name.is_some())
         {
             return;
         }
@@ -124,11 +126,16 @@ impl AppState {
         self.run_backend(
             Op::Resources,
             cx,
-            move |backend, cancel| Ok((backend.now(), backend.resource_sample(&work, cancel)?)),
+            move |backend, cancel| {
+                let sample = backend.resource_sample(&work, cancel)?;
+                Ok((backend.now(), sample))
+            },
             move |state, result, cx| {
                 if state.runtime(&target).is_some_and(|r| r.on_active_account) {
                     match result {
-                        Ok(sample) => { state.sessions.resources.insert(target, sample); }
+                        Ok(sample) => {
+                            state.sessions.resources.insert(target, sample);
+                        }
                         Err(error) => state.toast_error(&error, cx),
                     }
                 }
