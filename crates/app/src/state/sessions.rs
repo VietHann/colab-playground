@@ -288,6 +288,11 @@ impl AppState {
         let at = at.duration_since(SystemTime::UNIX_EPOCH).ok().map(|d| d.as_secs());
         let resources = self.resource_history(target).cloned().unwrap_or_default();
         let balance = self.usage_for(&target.account).map(|view| view.history.clone()).unwrap_or_default();
+        let sqlite_dir = if automatic && cfg!(unix) && self.settings().monitor_auto_sqlite {
+            self.store().dir().map(std::path::Path::to_path_buf)
+        } else {
+            None
+        };
         let report = serde_json::json!({
             "schema_version": 1,
             "sampled_at_unix": at,
@@ -306,6 +311,10 @@ impl AppState {
                 let bytes = serde_json::to_vec_pretty(&report)
                     .map_err(|error| Error::new(ErrorKind::Other).detail(error.to_string()))?;
                 colab_playground_core::paths::write_atomic(&path, &bytes)?;
+                // The original JSON remains available for manual sync even if SQLite fails.
+                if let Some(dir) = sqlite_dir {
+                    colab_playground_core::monitor_archive::import_snapshot(&dir, &path, cancel)?;
+                }
                 Ok(path)
             },
             move |state, result, cx| {

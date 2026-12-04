@@ -138,6 +138,7 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
 fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
     let toggle = handle.clone();
     let sync = handle.clone();
+    let sqlite = handle.clone();
     SettingsSection::new(tr(cx, keys::ARCHIVE_TITLE)).row(
         SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO))
             .description(tr(cx, keys::ARCHIVE_NOTE))
@@ -147,6 +148,18 @@ fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> imp
                     .disabled(state.store().dir().is_none())
                     .on_change(move |on, _, cx| {
                         toggle.update(cx, |state, cx| state.set_monitor_auto_archive(on, cx))
+                    }),
+            ),
+    )
+    .row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO_SQLITE))
+            .description(tr(cx, keys::ARCHIVE_AUTO_SQLITE_NOTE))
+            .control(
+                Switch::new("monitor-auto-sqlite", state.settings().monitor_auto_sqlite)
+                    .name(tr(cx, keys::ARCHIVE_AUTO_SQLITE))
+                    .disabled(!cfg!(unix) || !state.settings().monitor_auto_archive || state.store().dir().is_none())
+                    .on_change(move |on, _, cx| {
+                        sqlite.update(cx, |state, cx| state.set_monitor_auto_sqlite(on, cx))
                     }),
             ),
     )

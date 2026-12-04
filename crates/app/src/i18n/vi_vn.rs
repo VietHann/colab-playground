@@ -61,6 +61,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (ARCHIVE_AUTO_SQLITE, "Tự nhập vào SQLite"),
+    (ARCHIVE_AUTO_SQLITE_NOTE, "Mặc định tắt. Nhập từng snapshot mới bằng Python 3 có SQLite trên máy local. Giữ nguyên JSON nếu nhập lỗi."),
     (ARCHIVE_SYNC, "Đồng bộ SQLite"),
     (ARCHIVE_SYNC_NOTE, "Nhập các snapshot tự lưu trên máy. Cần Python 3 có SQLite trên Linux/macOS. Giữ nguyên các báo cáo gốc."),
     (ARCHIVE_SYNC_RESULT, "Đã nhập {imported}; trùng {duplicate}; lỗi {failed}."),

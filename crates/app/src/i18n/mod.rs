@@ -112,6 +112,8 @@ catalog_keys! {
     ARCHIVE_SYNC => "app.archive.archive_sync",
     ARCHIVE_SYNC_NOTE => "app.archive.archive_sync_note",
     ARCHIVE_SYNC_RESULT => "app.archive.archive_sync_result",
+    ARCHIVE_AUTO_SQLITE => "app.archive.archive_auto_sqlite",
+    ARCHIVE_AUTO_SQLITE_NOTE => "app.archive.archive_auto_sqlite_note",
     HISTORY_TITLE => "app.accounts.history.title",
     HISTORY_CHANGE => "app.accounts.history.change",
     HISTORY_NOTE => "app.accounts.history.note",

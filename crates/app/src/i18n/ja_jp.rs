@@ -69,6 +69,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (ARCHIVE_AUTO_SQLITE, "SQLiteへの自動取込"),
+    (ARCHIVE_AUTO_SQLITE_NOTE, "既定はオフ。新しい自動保存データをローカルのPython 3とSQLiteで取り込みます。失敗してもJSONは残ります。"),
     (ARCHIVE_SYNC, "SQLite同期"),
     (ARCHIVE_SYNC_NOTE, "このPCの自動保存データを取り込みます。Linux/macOSのPython 3とSQLiteが必要です。元のレポートは変更しません。"),
     (ARCHIVE_SYNC_RESULT, "取込 {imported}、重複 {duplicate}、失敗 {failed}。"),

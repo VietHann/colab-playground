@@ -57,6 +57,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (ARCHIVE_AUTO_SQLITE, "SQLite 자동 가져오기"),
+    (ARCHIVE_AUTO_SQLITE_NOTE, "기본값은 꺼짐입니다. 로컬 Python 3 및 SQLite로 새 자동 스냅샷을 가져옵니다. 실패해도 JSON은 유지됩니다."),
     (ARCHIVE_SYNC, "SQLite 동기화"),
     (ARCHIVE_SYNC_NOTE, "이 컴퓨터의 자동 스냅샷을 가져옵니다. Linux/macOS의 Python 3 및 SQLite가 필요합니다. 원본은 유지합니다."),
     (ARCHIVE_SYNC_RESULT, "가져옴 {imported}, 중복 {duplicate}, 실패 {failed}."),

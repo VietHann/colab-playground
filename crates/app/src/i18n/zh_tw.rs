@@ -59,6 +59,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (ARCHIVE_AUTO_SQLITE, "自動匯入 SQLite"),
+    (ARCHIVE_AUTO_SQLITE_NOTE, "預設關閉。使用本機 Python 3 和 SQLite 匯入新快照。匯入失敗時保留 JSON。"),
     (ARCHIVE_SYNC, "同步 SQLite"),
     (ARCHIVE_SYNC_NOTE, "匯入本機自動快照。需要 Linux/macOS 的 Python 3 和 SQLite。保留原始報告。"),
     (ARCHIVE_SYNC_RESULT, "已匯入 {imported}，重複 {duplicate}，失敗 {failed}。"),

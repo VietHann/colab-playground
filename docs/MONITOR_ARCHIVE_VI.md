@@ -17,3 +17,5 @@ Cài đặt → Lưu trữ giám sát → Tự lưu báo cáo xuống máy. Mặ
 
 ## Đồng bộ SQLite từ Cài đặt
 Nút Đồng bộ SQLite nhập các snapshot tự lưu trong thư mục monitor-exports/auto vào monitor.sqlite bên trong thư mục cấu hình. Chỉ Linux/macOS có Python 3 và SQLite local. Chạy helper được nhúng trong bản dựng, không tải script từ mạng, không gọi Colab, có timeout 60 giây. Giữ nguyên file gốc; nhóm auto-<id> tách riêng từng đợt runtime. Chạy lại bỏ qua báo cáo trùng và hiển thị số mới/trùng/lỗi. Có thể dùng CLI `sync-auto --root /path/to/monitor-exports/auto`. Chưa tự nhập ngay sau mỗi lần lấy mẫu; nút đồng bộ là thao tác chủ động, không phải trình xem lịch sử SQLite trong app.
+
+Tùy chọn Tự nhập vào SQLite (mặc định tắt, cần bật tự lưu báo cáo) nhập từng snapshot mới ngay sau khi ghi JSON, không quét lại toàn bộ lịch sử mỗi lần. Nếu SQLite lỗi hoặc không có Python, JSON vẫn còn; dùng Đồng bộ SQLite để nhập lại. Cả hai dùng cùng nhóm auto-<id> và chống trùng theo nội dung. Không tăng polling, không tải dữ liệu từ Colab. Trình xem lịch sử trong app chưa được bổ sung.

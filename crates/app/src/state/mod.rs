@@ -536,6 +536,12 @@ impl AppState {
         self.set_appearance(AppearancePref::Dark, cx);
     }
 
+    pub fn set_monitor_auto_sqlite(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.monitor_auto_sqlite = enabled;
+        self.persist_settings(cx);
+        cx.notify();
+    }
+
     pub fn set_monitor_auto_archive(&mut self, enabled: bool, cx: &mut Context<Self>) {
         self.settings.monitor_auto_archive = enabled;
         self.persist_settings(cx);

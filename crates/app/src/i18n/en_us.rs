@@ -60,6 +60,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (ARCHIVE_AUTO_SQLITE, "Automatically import into SQLite"),
+    (ARCHIVE_AUTO_SQLITE_NOTE, "Off by default. Import each newly saved automatic snapshot using local Python 3 with SQLite. JSON remains available if import fails."),
     (ARCHIVE_SYNC, "Sync SQLite"),
     (ARCHIVE_SYNC_NOTE, "Import automatic snapshots on this computer. Requires local Python 3 with SQLite (Linux/macOS). Original reports stay unchanged."),
     (ARCHIVE_SYNC_RESULT, "Imported {imported}; duplicates {duplicate}; failed {failed}."),

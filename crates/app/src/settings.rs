@@ -98,6 +98,8 @@ pub struct Settings {
     /// Optional local snapshots of already collected monitor data. Does not enable polling.
     #[serde(default, deserialize_with = "lenient")]
     pub monitor_auto_archive: bool,
+    #[serde(default, deserialize_with = "lenient")]
+    pub monitor_auto_sqlite: bool,
     /// Closing the window leaves the app running behind its tray icon, where the desktop
     /// shows one.
     #[serde(default, deserialize_with = "lenient")]
@@ -539,9 +541,13 @@ mod tests {
         let (_dir, store) = store();
         let mut settings = store.load().settings;
         assert!(!settings.monitor_auto_archive);
+        assert!(!settings.monitor_auto_sqlite);
         settings.monitor_auto_archive = true;
+        settings.monitor_auto_sqlite = true;
         store.save(&settings).expect("saved");
-        assert!(store.load().settings.monitor_auto_archive);
+        let loaded = store.load().settings;
+        assert!(loaded.monitor_auto_archive);
+        assert!(loaded.monitor_auto_sqlite);
         assert!(!Settings::from_json("{}").unwrap().monitor_auto_archive);
     }
 
