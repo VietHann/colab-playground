@@ -21,3 +21,6 @@ Sử dụng `from training_status import report_job` thay cho `report` khi chạ
 
 ## Lịch sử epoch và ETA
 Giữ tối đa 60 báo cáo epoch khác nhau mỗi job trong RAM của app, xóa khi runtime kết thúc hoặc job không còn trong báo cáo. Hai biểu đồ loss và validation loss dùng thang đo riêng và hỗ trợ giá trị âm. Ước tính thời gian mỗi epoch từ tối đa 6 báo cáo gần nhất; ETA chỉ hiện cho trạng thái running và đủ dữ liệu, bao gồm thời gian tạm dừng/độ trễ báo cáo. Không lưu lịch sử sau khi app đóng, không suy diễn quá trình train còn sống.
+
+## Xuất báo cáo xuống máy
+Sau khi lấy mẫu, bấm Xuất báo cáo (JSON) trên runtime. Tệp được ghi vào thư mục monitor-exports bên trong thư mục cấu hình ứng dụng, mỗi lần xuất có tên riêng. Bao gồm mẫu tài nguyên cuối, lịch sử CPU/GPU theo thứ tự lấy mẫu, lịch sử epoch và số dư CU của tài khoản. Không chứa mã tài khoản, email, endpoint, token hay đường dẫn checkpoint theo cấu trúc báo cáo; tên job do người dùng đặt vẫn được giữ, không đưa bí mật vào tên job. Đây là ảnh chụp lịch sử có giới hạn, không phải cơ sở dữ liệu tự động lưu liên tục. Không cần gọi Colab hoặc thay đổi runtime để xuất.

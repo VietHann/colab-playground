@@ -175,6 +175,72 @@ impl AppState {
         }
     }
 
+    /// Explicit local export, with no network requests or credentials.
+    pub fn export_monitor(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        let Some((at, sample)) = self.resource_sample(&target) else {
+            return;
+        };
+        let Some(dir) = self.store().dir() else {
+            self.toast_error(&Error::new(ErrorKind::Io).detail("No local configuration directory"), cx);
+            return;
+        };
+        let path = dir.join("monitor-exports").join(format!(
+            "monitor-{}.json",
+            colab_playground_core::accounts::nonce()
+        ));
+        let mut sample = sample.clone();
+        if let Some(report) = &mut sample.training {
+            report.checkpoint = None;
+        }
+        for report in &mut sample.training_jobs {
+            report.checkpoint = None;
+        }
+        let history: Vec<_> = self.sessions.training_history.get(&target)
+            .into_iter()
+            .flat_map(|jobs| jobs.values())
+            .flat_map(|history| history.points())
+            .cloned()
+            .map(|mut report| {
+                report.checkpoint = None;
+                report
+            })
+            .collect();
+        let at = at.duration_since(SystemTime::UNIX_EPOCH).ok().map(|d| d.as_secs());
+        let resources = self.resource_history(&target).cloned().unwrap_or_default();
+        let balance = self.usage_for(&target.account).map(|view| view.history.clone()).unwrap_or_default();
+        let report = serde_json::json!({
+            "schema_version": 1,
+            "sampled_at_unix": at,
+            "latest": sample,
+            "training_history": history,
+            "resource_history_columns": ["cpu_percent", "max_gpu_percent"],
+            "resource_history_reading_order": resources,
+            "account_cu_balance_history": balance,
+            "mock": self.flavor() == colab_playground_core::backend::BackendKind::Mock,
+        });
+        self.run_backend(
+            Op::ExportMonitor,
+            cx,
+            move |_, cancel| {
+                cancel.check()?;
+                let bytes = serde_json::to_vec_pretty(&report)
+                    .map_err(|error| Error::new(ErrorKind::Other).detail(error.to_string()))?;
+                colab_playground_core::paths::write_atomic(&path, &bytes)?;
+                Ok(path)
+            },
+            |state, result, cx| {
+                match result {
+                    Ok(path) => {
+                        let path = path.display().to_string();
+                        state.toast_done(tr_args(cx, keys::MONITOR_EXPORTED, &[("path", &path)]), cx);
+                    }
+                    Err(error) => state.toast_error(&error, cx),
+                }
+                cx.notify();
+            },
+        );
+    }
+
     pub fn refresh_resources(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
         if self.is_busy(Op::Resources)
             || self.is_stopping(&target)
@@ -215,6 +281,7 @@ impl AppState {
                             }
                             state.sessions.resources.insert(target, sample);
                         }
+                        Err(error) if error.is(ErrorKind::Cancelled) => {}
                         Err(error) => {
                             if state.watching_resources(&target) {
                                 state.stop_resource_watch();

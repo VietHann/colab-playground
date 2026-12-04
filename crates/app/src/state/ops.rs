@@ -50,6 +50,7 @@ pub enum Op {
     /// One explicit resource sample at a time.
     Resources,
     Telegram,
+    ExportMonitor,
     SessionName,
     Provision,
     /// Stopping one runtime (keyed by runtime).

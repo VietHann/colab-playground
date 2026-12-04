@@ -19,7 +19,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div, px,
+    SharedString, StatefulInteractiveElement, Styled, div,
 };
 
 use crate::{
@@ -307,6 +307,16 @@ fn resources(
             .child(toggle))
         .child(Caption::new(tr(cx, keys::RESOURCE_WATCH_NOTE)));
     if let Some((at, sample)) = state.resource_sample(&runtime.id) {
+        let export = handle.clone();
+        let export_target = runtime.id.clone();
+        panel = panel.child(Button::new(
+            SharedString::from(format!("export-monitor-{key}")),
+            tr(cx, keys::MONITOR_EXPORT),
+        )
+        .size(ControlSize::Sm)
+        .disabled(state.is_busy(Op::ExportMonitor) || state.store().dir().is_none())
+        .on_click(move |_, _, cx| export.update(cx, |state, cx| state.export_monitor(export_target.clone(), cx))));
+        panel = panel.child(Caption::new(tr(cx, keys::MONITOR_EXPORT_NOTE)));
         let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
         let percent = |p: Option<f64>| -> SharedString {
             p.map_or_else(unknown, |v| format!("{}%", format::number(cx, v, 1)).into())
@@ -369,7 +379,7 @@ fn resources(
                     .child(Caption::new(label))
                     .child(div().flex().items_end().gap_0p5().children(history.iter().map(|(cpu, peak)| {
                         let value = if gpu { *peak } else { *cpu };
-                        div().flex_1().h(px(value.map_or(2.0, |p| (p * 0.4 + 2.0) as f32)))
+                        div().flex_1().h(crate::ui::metrics::monitor_chart_height(value.unwrap_or(0.0) / 100.0))
                             .bg(if value.is_some() { theme.colors.accent } else { theme.colors.fg_subtle })
                             .rounded_sm()
                     })))

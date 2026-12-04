@@ -14,7 +14,7 @@ use ely_gpui_component::{
 };
 use gpui::{
     AnyElement, App, Entity, FontWeight, InteractiveElement, IntoElement, ParentElement,
-    SharedString, StatefulInteractiveElement, Styled, div, px,
+    SharedString, StatefulInteractiveElement, Styled, div,
 };
 
 use crate::{
@@ -432,7 +432,7 @@ fn balance_history(usage: &AccountUsageView, cx: &App) -> Option<AnyElement> {
         };
         div()
             .flex_1()
-            .h(px((ratio * 44.0 + 2.0) as f32))
+            .h(crate::ui::metrics::monitor_chart_height(ratio))
             .bg(theme.colors.accent)
             .rounded_sm()
     });

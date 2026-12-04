@@ -202,7 +202,7 @@ impl AppState {
             cx,
             |backend, _| backend.plugin_run_template(colab_playground_core::plugins::RUNTIME_TOOLS_ID),
             move |state, result, cx| {
-                if state.runtime(&target).is_some_and(|r| r.managed && r.on_active_account) {
+                if state.route() == Route::Plugins && state.runtime(&target).is_some_and(|r| r.managed && r.on_active_account) {
                     match result {
                         Ok(template) => {
                             state.fill_run_form(template, cx);
