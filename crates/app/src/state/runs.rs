@@ -191,6 +191,31 @@ impl AppState {
         );
     }
 
+    /// Open the bundled tools form for the exact existing runtime, never a new VM.
+    pub fn open_runtime_tools(&mut self, target: colab_playground_core::backend::RuntimeRef, cx: &mut Context<Self>) {
+        if !self.runtime(&target).is_some_and(|r| r.managed && r.on_active_account && r.id.name.is_some()) {
+            return;
+        }
+        self.navigate(Route::Plugins, cx);
+        self.run_backend(
+            Op::RunTemplate,
+            cx,
+            |backend, _| backend.plugin_run_template(colab_playground_core::plugins::RUNTIME_TOOLS_ID),
+            move |state, result, cx| {
+                if state.runtime(&target).is_some_and(|r| r.managed && r.on_active_account) {
+                    match result {
+                        Ok(template) => {
+                            state.fill_run_form(template, cx);
+                            state.pick_run_target(target.name.clone(), cx);
+                        }
+                        Err(error) => state.toast_error(&error, cx),
+                    }
+                }
+                cx.notify();
+            },
+        );
+    }
+
     fn fill_run_form(&mut self, template: PluginRunSpec, cx: &mut Context<Self>) {
         let Some(info) = self.plugin(&template.plugin).cloned() else {
             return;

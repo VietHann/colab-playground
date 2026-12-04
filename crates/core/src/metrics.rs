@@ -67,6 +67,72 @@ impl TrainingSnapshot {
     }
 }
 
+/// Observed epoch reports for one job in one runtime, bounded and chronological.
+#[derive(Debug, Clone, Default)]
+pub struct TrainingHistory {
+    points: std::collections::VecDeque<TrainingSnapshot>,
+}
+
+impl TrainingHistory {
+    pub fn points(&self) -> &std::collections::VecDeque<TrainingSnapshot> {
+        &self.points
+    }
+
+    pub fn observe(&mut self, report: &TrainingSnapshot) {
+        let Some(epoch) = report.epoch else {
+            return;
+        };
+        if let Some(last) = self.points.back() {
+            if report.reported_at <= last.reported_at {
+                return;
+            }
+            if report.job != last.job || report.epochs != last.epochs
+                || last.epoch.is_some_and(|previous| epoch < previous)
+            {
+                self.points.clear();
+            } else if last.epoch == Some(epoch) {
+                // Preserve the first observation time of an epoch; polling a report again
+                // must not make an epoch look faster or slower.
+                return;
+            }
+        }
+        self.points.push_back(report.clone());
+        if self.points.len() > 60 {
+            self.points.pop_front();
+        }
+    }
+
+    /// Recent elapsed time per epoch, based on up to six distinct reports.
+    /// Includes pauses and logging delays; it is an estimate, not measured GPU time.
+    pub fn seconds_per_epoch(&self) -> Option<f64> {
+        let end = self.points.back()?;
+        let start = self.points.get(self.points.len().saturating_sub(6))?;
+        let epochs = end.epoch?.checked_sub(start.epoch?)?;
+        let elapsed = end.reported_at.checked_sub(start.reported_at)?;
+        if epochs == 0 || elapsed == 0 {
+            return None;
+        }
+        Some(elapsed as f64 / f64::from(epochs))
+    }
+
+    pub fn remaining(&self, report: &TrainingSnapshot) -> Option<std::time::Duration> {
+        if report.state != "running" {
+            return None;
+        }
+        let latest = self.points.back()?;
+        if report.job != latest.job || report.epoch != latest.epoch
+            || report.epochs != latest.epochs
+        {
+            return None;
+        }
+        let left = report.epochs?.checked_sub(report.epoch?)?;
+        let seconds = self.seconds_per_epoch()? * f64::from(left);
+        // Avoid invalid/overflowing durations from untrusted remote timestamps.
+        (seconds.is_finite() && (0.0..=31_536_000.0).contains(&seconds))
+            .then(|| std::time::Duration::from_secs_f64(seconds))
+    }
+}
+
 impl ResourceSample {
     pub fn from_json(mut value: serde_json::Value) -> crate::Result<Self> {
         let training = value.as_object_mut().and_then(|map| map.remove("training"));
@@ -217,6 +283,38 @@ mod tests {
         assert_eq!(sample.training.unwrap().epoch, Some(4));
         data["training"]["state"] = serde_json::json!("unknown");
         assert!(ResourceSample::from_json(data).unwrap().training.is_none());
+    }
+
+    #[test]
+    fn history_counts_epoch_advances_not_poll_frequency() {
+        let mut history = TrainingHistory::default();
+        let mut report = TrainingSnapshot {
+            job: "baseline".into(),
+            state: "running".into(),
+            epoch: Some(1),
+            epochs: Some(10),
+            loss: Some(-3.0),
+            val_loss: None,
+            learning_rate: None,
+            checkpoint: None,
+            reported_at: 100,
+        };
+        history.observe(&report);
+        report.reported_at = 105;
+        history.observe(&report);
+        report.reported_at = 220;
+        report.epoch = Some(3);
+        history.observe(&report);
+        assert_eq!(history.points().len(), 2);
+        assert_eq!(history.seconds_per_epoch(), Some(60.0));
+        assert_eq!(history.remaining(&report), Some(std::time::Duration::from_secs(420)));
+        report.state = "paused".into();
+        assert!(history.remaining(&report).is_none());
+        report.reported_at = 300;
+        report.epoch = Some(1);
+        history.observe(&report);
+        assert_eq!(history.points().len(), 1);
+        assert!(history.seconds_per_epoch().is_none());
     }
 
     #[test]

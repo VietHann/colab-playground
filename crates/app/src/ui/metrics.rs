@@ -17,6 +17,10 @@ pub fn monitor_bar_height() -> Pixels {
     px(6.0)
 }
 
+pub fn monitor_chart_height(ratio: f64) -> Pixels {
+    px((ratio.clamp(0.0, 1.0) * 44.0 + 2.0) as f32)
+}
+
 /// What a dialog keeps around its scrolling content: the window margin above and below, its
 /// padding, title, action row and the gaps between them (about 209 px). Generous on purpose:
 /// too much only leaves the dialog a little short, too little makes the dialog's own body

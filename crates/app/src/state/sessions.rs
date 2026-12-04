@@ -47,6 +47,7 @@ pub struct SessionsState {
     pub(crate) guard_error: Option<Error>,
     pub(crate) resources: HashMap<RuntimeRef, (SystemTime, colab_playground_core::metrics::ResourceSample)>,
     resource_history: HashMap<RuntimeRef, VecDeque<ResourceHistoryPoint>>,
+    training_history: HashMap<RuntimeRef, BTreeMap<String, colab_playground_core::metrics::TrainingHistory>>,
     resource_watch: Option<RuntimeRef>,
     resource_ticks: u8,
 }
@@ -123,6 +124,10 @@ impl AppState {
         self.sessions.resource_history.get(target)
     }
 
+    pub fn training_history(&self, target: &RuntimeRef, job: &str) -> Option<&colab_playground_core::metrics::TrainingHistory> {
+        self.sessions.training_history.get(target)?.get(job)
+    }
+
     pub fn watching_resources(&self, target: &RuntimeRef) -> bool {
         self.sessions.resource_watch.as_ref() == Some(target)
     }
@@ -196,6 +201,17 @@ impl AppState {
                             history.push_back((sample.1.cpu_percent, gpu));
                             if history.len() > 60 {
                                 history.pop_front();
+                            }
+                            let jobs = &sample.1.training_jobs;
+                            let reports: Vec<_> = if jobs.is_empty() {
+                                sample.1.training.iter().collect()
+                            } else {
+                                jobs.iter().take(16).collect()
+                            };
+                            let histories = state.sessions.training_history.entry(target.clone()).or_default();
+                            histories.retain(|job, _| reports.iter().any(|report| &report.job == job));
+                            for report in reports {
+                                histories.entry(report.job.clone()).or_default().observe(report);
                             }
                             state.sessions.resources.insert(target, sample);
                         }
@@ -293,6 +309,7 @@ impl AppState {
                         state.sessions.warnings.retain(|key, _| live.contains(&key));
                         state.sessions.resources.retain(|key, _| live.contains(&key));
                         state.sessions.resource_history.retain(|key, _| live.contains(&key));
+                        state.sessions.training_history.retain(|key, _| live.contains(&key));
                         state
                             .sessions
                             .stop_failures
@@ -721,6 +738,7 @@ impl AppState {
         self.sessions.warnings.remove(target);
         self.sessions.resources.remove(target);
         self.sessions.resource_history.remove(target);
+        self.sessions.training_history.remove(target);
         if self.watching_resources(target) {
             self.stop_resource_watch();
         }

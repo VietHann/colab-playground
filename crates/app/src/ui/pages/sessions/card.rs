@@ -354,12 +354,12 @@ fn resources(
         }
         if sample.training_jobs.is_empty() {
             if let Some(training) = &sample.training {
-                panel = panel.child(training_panel(training, key, cx));
+                panel = panel.child(training_panel(training, state.training_history(&runtime.id, &training.job), key, cx));
             }
         } else {
             for training in &sample.training_jobs {
                 let job_key = key_of(&(key, &training.job));
-                panel = panel.child(training_panel(training, job_key, cx));
+                panel = panel.child(training_panel(training, state.training_history(&runtime.id, &training.job), job_key, cx));
             }
         }
         if let Some(history) = state.resource_history(&runtime.id).filter(|h| h.len() > 1) {
@@ -382,6 +382,7 @@ fn resources(
 
 fn training_panel(
     training: &colab_playground_core::metrics::TrainingSnapshot,
+    history: Option<&colab_playground_core::metrics::TrainingHistory>,
     key: u64,
     cx: &App,
 ) -> AnyElement {
@@ -421,6 +422,43 @@ fn training_panel(
                     div().flex_1().h(crate::ui::metrics::monitor_bar_height())
                         .rounded_sm().bg(if active { colors.success } else { colors.fg_subtle })
                 })));
+        }
+    }
+    if let Some(history) = history {
+        let average = history.seconds_per_epoch()
+            .filter(|seconds| *seconds <= 31_536_000.0)
+            .map(|seconds| format::duration(cx, std::time::Duration::from_secs_f64(seconds)))
+            .unwrap_or_else(unknown);
+        let eta = history.remaining(training)
+            .map(|duration| format::duration(cx, duration))
+            .unwrap_or_else(unknown);
+        panel = panel.child(div().flex().flex_wrap().gap_4()
+            .child(stat(tr(cx, keys::TRAIN_EPOCH_TIME), average, cx))
+            .child(stat(tr(cx, keys::TRAIN_ETA), eta, cx)));
+        if history.points().len() > 1 {
+            let colors = &cx.theme().colors;
+            // Separate scales for loss/validation loss, including negative values.
+            for (label, validation) in [("Loss", false), ("Val loss", true)] {
+                let values: Vec<_> = history.points().iter().map(|point| {
+                    if validation { point.val_loss } else { point.loss }
+                }).collect();
+                let min = values.iter().flatten().copied().reduce(f64::min);
+                let max = values.iter().flatten().copied().reduce(f64::max);
+                if let (Some(min), Some(max)) = (min, max) {
+                    let span = max - min;
+                    panel = panel.child(Caption::new(format!("{label} · {min:.4} – {max:.4}")))
+                        .child(div().flex().items_end().gap_0p5().children(values.into_iter().map(|value| {
+                            let ratio = value.map(|v| if span.is_finite() && span > 0.0 {
+                                (v - min) / span
+                            } else { 0.5 });
+                            div().flex_1()
+                                .h(crate::ui::metrics::monitor_chart_height(ratio.unwrap_or(0.0)))
+                                .rounded_sm()
+                                .bg(if ratio.is_some() { colors.accent } else { colors.fg_subtle })
+                        })));
+                }
+            }
+            panel = panel.child(Caption::new(tr(cx, keys::TRAIN_HISTORY_NOTE)));
         }
     }
     if let Some(path) = &training.checkpoint {
@@ -484,6 +522,17 @@ fn actions(
             .into_any_element();
     }
     let named = runtime.id.name.is_some();
+    if named && runtime.managed {
+        let tools = handle.clone();
+        let selected = target.clone();
+        row = row.child(Button::new(
+            SharedString::from(format!("runtime-tools-{key}")),
+            tr(cx, keys::TOOLS_QUICK_OPEN),
+        )
+        .size(ControlSize::Sm)
+        .disabled(stopping || state.is_busy(Op::RunTemplate))
+        .on_click(move |_, _, cx| tools.update(cx, |state, cx| state.open_runtime_tools(selected.clone(), cx))));
+    }
     // Actions that cannot apply are left out; only forwarding stays visible (disabled, with
     // the reason) on runtimes this app cannot address by name.
     if named && runtime.auto_stop_at.is_some() {
