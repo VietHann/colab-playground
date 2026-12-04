@@ -264,3 +264,11 @@ fn refresh_fetches_now_and_the_poller_waits_for_its_cadence(cx: &mut TestAppCont
         "a manual refresh fetches at once"
     );
 }
+
+#[gpui::test]
+fn account_history_appears_after_two_readings(cx: &mut TestAppContext) {
+    let mut app = TestApp::new(cx);
+    app.click(Route::Accounts.nav_selector());
+    app.advance(Duration::from_secs(60));
+    assert!(app.shown("accounts-balance-history"));
+}

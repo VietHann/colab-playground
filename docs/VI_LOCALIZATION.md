@@ -1,6 +1,6 @@
 # Việt hóa Colab Playground
 
-Đã hoàn tất bản dịch danh mục giao diện ứng dụng: 736 khóa, 695 chuỗi khác bản tiếng Anh và 41 chuỗi giữ nguyên có chủ đích (tên sản phẩm, tên riêng, đơn vị, mã kỹ thuật và định dạng). Kiểm tra tĩnh: không thiếu khóa hoặc biến nội suy. Ely hỗ trợ vi-VN. Chưa xác nhận bản dựng Rust, lint và kiểm tra giao diện thực tế; không công bố bản phát hành cho đến khi vượt qua kiểm thử.
+Đã hoàn tất bản dịch danh mục giao diện ứng dụng: 739 khóa, 698 chuỗi khác bản tiếng Anh và 41 chuỗi giữ nguyên có chủ đích (tên sản phẩm, tên riêng, đơn vị, mã kỹ thuật và định dạng). Kiểm tra tĩnh: không thiếu khóa hoặc biến nội suy. Ely hỗ trợ vi-VN. Chưa xác nhận bản dựng Rust, lint và kiểm tra giao diện thực tế; không công bố bản phát hành cho đến khi vượt qua kiểm thử.
 
 Ngôn ngữ mặc định theo hệ điều hành; chọn Tiếng Việt trong Settings → Language hoặc dùng locale vi-VN. Không thay đổi OAuth, runtime hoặc giới hạn CU. Giữ MIT và ghi công upstream.
 
@@ -14,3 +14,8 @@ Ngôn ngữ mặc định theo hệ điều hành; chọn Tiếng Việt trong S
 - Giám sát CU và GPU/CPU/RAM/VRAM, lịch sử tiêu thụ.
 - Quản lý job training, log, checkpoint/resume, SSH/VS Code, tệp từ xa.
 - Thông báo tùy chọn, giao diện tối gọn, đóng gói Linux. Chỉ phát hành sau kiểm thử.
+
+## Bổ sung
+- Hai manifest plugin tích hợp (llama.cpp và notebook-job) đã có bản dịch vi-VN; log do worker sinh ra vẫn có thể bằng tiếng Anh.
+- Trang Tài khoản hiển thị tối đa 24 mẫu số dư CU gần nhất, thay đổi ròng và khoảng thời gian. Không tăng tần suất polling; không coi nạp tiền là mức tiêu thụ.
+- Đã bổ sung test Rust cho dữ liệu lịch sử và test UI mock; chưa chạy chúng.
