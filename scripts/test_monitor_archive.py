@@ -1,0 +1,55 @@
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+import monitor_archive as archive
+
+class ArchiveTests(unittest.TestCase):
+    def test_import_dedup_and_group_isolation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = root / "monitor.json"
+            report.write_text(json.dumps({
+                "schema_version": 1, "sampled_at_unix": 100, "mock": False,
+                "training_history": [{"job": "=formula", "epoch": 2, "epochs": 10,
+                                      "reported_at": 99, "loss": -3.0,
+                                      "checkpoint": "/content/private"}],
+                "account_cu_balance_history": [{"at": 98, "balance_cu": 200}],
+                "resource_history_reading_order": [[25, 75], [None, 999]],
+            }))
+            db = archive.open_archive(root / "archive.sqlite")
+            try:
+                self.assertTrue(archive.import_report(db, "account-a", report))
+                self.assertFalse(archive.import_report(db, "account-a", report))
+                self.assertTrue(archive.import_report(db, "account-b", report))
+                out = io.StringIO()
+                archive.export_csv(db, "account-a", "epochs", False, out)
+                self.assertIn("'=formula,2,10,99,-3.0", out.getvalue())
+                self.assertNotIn("private", out.getvalue())
+                self.assertEqual(len(out.getvalue().splitlines()), 2)
+                out = io.StringIO()
+                archive.export_csv(db, "account-a", "epochs", True, out)
+                self.assertEqual(len(out.getvalue().splitlines()), 1)
+                out = io.StringIO()
+                archive.export_csv(db, "account-a", "resources", False, out)
+                self.assertEqual(len(out.getvalue().splitlines()), 3)
+                self.assertNotIn("999", out.getvalue())
+                out = io.StringIO()
+                archive.export_csv(db, "account-a", "balances", False, out)
+                self.assertIn("98,200.0", out.getvalue())
+            finally:
+                db.close()
+
+    def test_invalid_schema_is_not_imported(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            report = root / "bad.json"
+            report.write_text('{"schema_version": 99}')
+            db = archive.open_archive(root / "archive.sqlite")
+            try:
+                with self.assertRaises(ValueError):
+                    archive.import_report(db, "account-a", report)
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 0)
+            finally:
+                db.close()
