@@ -403,6 +403,19 @@ fn training_panel(
             .child(stat("Loss".into(), numeric(training.loss), cx))
             .child(stat("Val loss".into(), numeric(training.val_loss), cx))
             .child(stat("Learning rate".into(), numeric(training.learning_rate), cx)));
+    if let (Some(epoch), Some(total)) = (training.epoch, training.epochs) {
+        if total > 0 {
+            let fraction = (f64::from(epoch) / f64::from(total)).clamp(0.0, 1.0);
+            let colors = &cx.theme().colors;
+            panel = panel
+                .child(Caption::new(format!("{:.1}%", fraction * 100.0)))
+                .child(div().flex().gap_0p5().children((0..20).map(|index| {
+                    let active = f64::from(index + 1) / 20.0 <= fraction;
+                    div().flex_1().h(crate::ui::metrics::monitor_bar_height())
+                        .rounded_sm().bg(if active { colors.success } else { colors.fg_subtle })
+                })));
+        }
+    }
     if let Some(path) = &training.checkpoint {
         panel = panel
             .child(Caption::new(tr(cx, keys::TRAIN_CHECKPOINT)))
@@ -599,9 +612,22 @@ pub fn forward_row(tunnel: &TunnelInfo, handle: &Entity<AppState>, cx: &App) -> 
         let config = format!(
             "Host {alias}\n    HostName 127.0.0.1\n    Port {port}\n    User root\n    HostKeyAlias {alias}\n"
         );
+        let launchers = [
+            ("terminal", keys::TOOLS_OPEN_TERMINAL),
+            ("files", keys::TOOLS_OPEN_FILES),
+            ("vscode", keys::TOOLS_OPEN_VSCODE),
+        ];
+        let native = cfg!(target_os = "linux");
+        let tools = launchers.into_iter().map(|(tool, label)| {
+            let open = handle.clone();
+            Button::new(SharedString::from(format!("launch-{tool}-{}", id.0)), tr(cx, label))
+                .size(ControlSize::Sm)
+                .on_click(move |_, _, cx| open.update(cx, |state, cx| state.launch_ssh_tool(id, tool, cx)))
+        });
         row = row.child(
             div().flex().flex_col().gap_1()
                 .child(Caption::new(tr(cx, keys::TOOLS_SSH_NOTE)))
+                .children(native.then(|| div().flex().flex_wrap().gap_2().children(tools)))
                 .child(div().flex().flex_wrap().gap_2().items_center()
                     .child(Caption::new("SSH"))
                     .child(CopyButton::new(

@@ -589,6 +589,11 @@ pub trait Backend: Send + Sync {
     /// left after [`crate::vm::CODE_STOP_GRACE_SECS`]. `Ok(false)`: it was not running.
     fn stop_code(&self, run: &CodeRun, cancel: &CancelToken) -> Result<bool>;
 
+    /// Explicit local notification test. Mock backends must never send real messages.
+    fn telegram_test(&self, _cancel: &CancelToken) -> Result<()> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
+
     // ---- app secrets (stored in the keyring vault; never returned to the UI)
     /// Stores a secret such as `hf_token`.
     fn set_secret(&self, name: &str, value: &str, cancel: &CancelToken) -> Result<()>;

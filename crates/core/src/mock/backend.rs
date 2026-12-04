@@ -940,6 +940,10 @@ impl Backend for MockBackend {
         self.drive_consents.confirm(account, session)
     }
 
+    fn telegram_test(&self, cancel: &CancelToken) -> Result<()> {
+        cancel.check()
+    }
+
     fn set_secret(&self, name: &str, value: &str, _: &CancelToken) -> Result<()> {
         crate::accounts::validate_secret_name(name)?;
         if value.trim().is_empty() {

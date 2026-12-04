@@ -70,6 +70,7 @@ pub fn render(state: &AppState, handle: &Entity<AppState>, inputs: &Inputs, cx: 
         .child(super::defaults::defaults_section(state, handle, cx))
         .children((!host_first).then(host))
         .child(control(state, handle, cx))
+        .child(telegram(state, handle, cx))
         .child(about(state, handle, cx))
 }
 
@@ -133,6 +134,19 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
         })
 }
 
+fn telegram(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
+    let test = handle.clone();
+    SettingsSection::new("Telegram")
+        .description(tr(cx, keys::TELEGRAM_SETTINGS))
+        .row(
+            SettingsRow::new(tr(cx, keys::TELEGRAM_TEST))
+                .description(tr(cx, keys::TELEGRAM_ENV))
+                .control(Button::new("telegram-test", tr(cx, keys::TELEGRAM_TEST))
+                    .disabled(state.is_busy(crate::state::Op::Telegram))
+                    .on_click(move |_, _, cx| test.update(cx, |state, cx| state.test_telegram(cx)))),
+        )
+}
+
 fn general(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
     let theme = cx.theme();
     let choices =
@@ -166,6 +180,15 @@ fn general(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
             SettingsRow::new(tr(cx, keys::SETTINGS_APPEARANCE_TITLE))
                 .description(tr(cx, keys::SETTINGS_APPEARANCE_DESCRIPTION))
                 .control(tagged(APPEARANCE_SELECTOR, appearance)),
+        )
+        .row(
+            SettingsRow::new(tr(cx, keys::UI_PRESET))
+                .description(tr(cx, keys::UI_PRESET_NOTE))
+                .control({
+                    let preset = handle.clone();
+                    Button::new("vi-dark-preset", tr(cx, keys::HOST_APPLY))
+                        .on_click(move |_, _, cx| preset.update(cx, |state, cx| state.apply_vietnamese_dark(cx)))
+                }),
         )
         .row(tray_row(state, handle, cx))
 }

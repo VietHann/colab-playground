@@ -13,6 +13,10 @@ pub const WINDOW_MIN_SIZE: Size<Pixels> = size(px(880.0), px(560.0));
 
 pub const RUN_LOG_HEIGHT: Rems = rems(14.0);
 
+pub fn monitor_bar_height() -> Pixels {
+    px(6.0)
+}
+
 /// What a dialog keeps around its scrolling content: the window margin above and below, its
 /// padding, title, action row and the gaps between them (about 209 px). Generous on purpose:
 /// too much only leaves the dialog a little short, too little makes the dialog's own body

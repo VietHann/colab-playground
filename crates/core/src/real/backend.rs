@@ -1044,6 +1044,11 @@ impl Backend for RealBackend {
         self.inner.drive_consents.confirm(account, session)
     }
 
+    fn telegram_test(&self, cancel: &CancelToken) -> Result<()> {
+        cancel.check()?;
+        crate::telegram::test_message()
+    }
+
     fn set_secret(&self, name: &str, value: &str, cancel: &CancelToken) -> Result<()> {
         self.inner.helper()?.secret_set(name, value, cancel)
     }
