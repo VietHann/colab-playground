@@ -57,6 +57,12 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (HISTORY_TITLE, "최근 CU 잔액"),
+    (HISTORY_CHANGE, "순잔액 변동: {time} 동안 {change}"),
+    (
+        HISTORY_NOTE,
+        "측정 순서대로 표시하며 시간 간격은 일정하지 않습니다. 충전도 잔액에 반영됩니다.",
+    ),
     (SETTINGS_APPEARANCE_TITLE, "모양"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,

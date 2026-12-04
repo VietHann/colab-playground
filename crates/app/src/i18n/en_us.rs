@@ -60,6 +60,12 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (HISTORY_TITLE, "Recent CU balance"),
+    (HISTORY_CHANGE, "Net balance change: {change} over {time}"),
+    (
+        HISTORY_NOTE,
+        "Samples in reading order, not equal time intervals. Balance changes can include top-ups.",
+    ),
     (SETTINGS_APPEARANCE_TITLE, "Appearance"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,

@@ -59,6 +59,12 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (HISTORY_TITLE, "近期 CU 餘額"),
+    (HISTORY_CHANGE, "餘額淨變化：{time} 內 {change}"),
+    (
+        HISTORY_NOTE,
+        "依取樣順序顯示，時間間隔不一定相同。餘額變化也可能包含儲值。",
+    ),
     (SETTINGS_APPEARANCE_TITLE, "外觀"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,

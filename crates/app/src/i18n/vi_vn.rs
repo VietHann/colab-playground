@@ -61,6 +61,12 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (HISTORY_TITLE, "Lịch sử số dư CU gần đây"),
+    (HISTORY_CHANGE, "Thay đổi số dư ròng: {change} trong {time}"),
+    (
+        HISTORY_NOTE,
+        "Các cột theo thứ tự lấy mẫu, không nhất thiết cách đều thời gian. Số dư có thể thay đổi do nạp thêm CU.",
+    ),
     (SETTINGS_APPEARANCE_TITLE, "Giao diện"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,

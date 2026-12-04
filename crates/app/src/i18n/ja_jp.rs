@@ -69,6 +69,12 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (HISTORY_TITLE, "最近の CU 残高"),
+    (HISTORY_CHANGE, "残高の純変化: {time} で {change}"),
+    (
+        HISTORY_NOTE,
+        "取得順のサンプルです。時間間隔は均等ではなく、チャージも残高に反映されます。",
+    ),
     (SETTINGS_APPEARANCE_TITLE, "外観"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,
