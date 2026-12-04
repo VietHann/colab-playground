@@ -737,6 +737,9 @@ pub struct PluginPreview {
 }
 
 /// Bundled plugins: (manifest, script bytes).
+/// The runtime tools must never provision a new billable VM.
+pub const RUNTIME_TOOLS_ID: &str = "runtime-tools";
+
 pub fn bundled() -> Vec<(&'static str, &'static [u8])> {
     vec![
         (
@@ -746,6 +749,10 @@ pub fn bundled() -> Vec<(&'static str, &'static [u8])> {
         (
             include_str!("../../../plugins/notebook-job/plugin.toml"),
             include_bytes!("../../../plugins/notebook-job/worker.py"),
+        ),
+        (
+            include_str!("../../../plugins/runtime-tools/plugin.toml"),
+            include_bytes!("../../../plugins/runtime-tools/worker.py"),
         ),
     ]
 }

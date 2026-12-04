@@ -61,6 +61,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "Chọn runtime đang chạy (không tạo runtime mới)"),
+    (TOOLS_SSH_NOTE, "Các lệnh SSH yêu cầu dịch vụ SSH hoạt động trên cổng 22 và thông tin xác thực hợp lệ. Xác minh khóa máy chủ. Thêm cấu hình SSH đã sao chép trước khi dùng VS Code."),
     (RESOURCE_WATCH_ON, "Theo dõi (30 giây)"),
     (RESOURCE_WATCH_OFF, "Dừng theo dõi"),
     (RESOURCE_WATCH_NOTE, "Chỉ theo dõi khi bật ở trang Phiên chạy; dừng khi ẩn cửa sổ, gặp lỗi hoặc đổi runtime. Yêu cầu có thể ảnh hưởng hoạt động runtime."),

@@ -450,6 +450,20 @@ impl AppState {
             cx.notify();
             return false;
         }
+        if form.plugin == colab_playground_core::plugins::RUNTIME_TOOLS_ID
+            && !form.existing.as_ref().is_some_and(|name| {
+                self.runtimes().ready().is_some_and(|view| view.runtimes.iter().any(|r| {
+                    r.managed && r.on_active_account && r.id.name.as_ref() == Some(name)
+                        && form.existing_account.as_ref() == Some(&r.id.account)
+                }))
+            })
+        {
+            if let Some(form) = &mut self.run_form {
+                form.error = Some(Error::invalid("target", "select an existing runtime"));
+            }
+            cx.notify();
+            return false;
+        }
         let target = match &form.existing {
             Some(name) => RunTarget::Existing { name: name.clone() },
             None => {

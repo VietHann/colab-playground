@@ -69,6 +69,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "既存のランタイムを選択（新規作成しません）"),
+    (TOOLS_SSH_NOTE, "リモートの22番ポートのSSHサービスと認証が必要です。ホスト鍵を確認し、VS Codeの前にSSH設定を手動で追加してください。"),
     (RESOURCE_WATCH_ON, "監視 (30 秒)"),
     (RESOURCE_WATCH_OFF, "監視を停止"),
     (RESOURCE_WATCH_NOTE, "セッション画面で有効にした場合のみ監視します。非表示、エラー、対象変更時に停止します。要求はランタイムの活動に影響する場合があります。"),

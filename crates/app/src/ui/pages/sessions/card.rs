@@ -554,7 +554,12 @@ fn actions(
 /// One forward: state, address (copy, open) and close.
 pub fn forward_row(tunnel: &TunnelInfo, handle: &Entity<AppState>, cx: &App) -> AnyElement {
     let theme = cx.theme();
-    let url = local_url(&tunnel.spec);
+    let ssh = tunnel.spec.remote_port == 22;
+    let url = if ssh {
+        format!("127.0.0.1:{}", tunnel.spec.local_port)
+    } else {
+        local_url(&tunnel.spec)
+    };
     let (text, tone) = match &tunnel.state {
         TunnelState::Starting => (tr(cx, keys::TUNNEL_STARTING), Tone::Info),
         TunnelState::Up => match tunnel.healthy {
@@ -588,7 +593,38 @@ pub fn forward_row(tunnel: &TunnelInfo, handle: &Entity<AppState>, cx: &App) -> 
                 .font_family(theme.mono_family.clone())
                 .child(format!("{url} → {}", tunnel.spec.remote_port)),
         );
-    if !terminal {
+    if ssh && matches!(&tunnel.state, TunnelState::Up) {
+        let port = tunnel.spec.local_port;
+        let alias = format!("colab-local-{port}");
+        let config = format!(
+            "Host {alias}\n    HostName 127.0.0.1\n    Port {port}\n    User root\n    HostKeyAlias {alias}\n"
+        );
+        row = row.child(
+            div().flex().flex_col().gap_1()
+                .child(Caption::new(tr(cx, keys::TOOLS_SSH_NOTE)))
+                .child(div().flex().flex_wrap().gap_2().items_center()
+                    .child(Caption::new("SSH"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-ssh-{}", id.0)),
+                        format!("ssh -p {port} root@127.0.0.1"),
+                    ))
+                    .child(Caption::new("SFTP"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-sftp-{}", id.0)),
+                        format!("sftp -P {port} root@127.0.0.1"),
+                    ))
+                    .child(Caption::new("VS Code · SSH config"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-vscode-config-{}", id.0)),
+                        config,
+                    ))
+                    .child(Caption::new("VS Code · CLI"))
+                    .child(CopyButton::new(
+                        SharedString::from(format!("copy-vscode-{}", id.0)),
+                        format!("code --remote ssh-remote+{alias} /content"),
+                    ))),
+        );
+    } else if !terminal && !ssh {
         row = row
             .child(CopyButton::new(
                 SharedString::from(format!("copy-tunnel-{}", id.0)),

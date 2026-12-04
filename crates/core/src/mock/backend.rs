@@ -814,6 +814,11 @@ impl Backend for MockBackend {
         events: Events<PluginRunEvent>,
         cancel: &CancelToken,
     ) -> Result<PluginRunOutcome> {
+        if spec.plugin == crate::plugins::RUNTIME_TOOLS_ID
+            && !matches!(&spec.target, RunTarget::Existing { .. })
+        {
+            return Err(Error::invalid("target", "runtime tools require an existing runtime"));
+        }
         let account = self.active()?;
         let (plugin, enabled) = {
             let w = self.w();

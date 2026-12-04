@@ -1,0 +1,50 @@
+api = 1
+id = "runtime-tools"
+version = "0.1.0"
+
+[name]
+en = "Runtime tools"
+vi-VN = "Terminal và tệp tin"
+
+[description]
+en = "Run one Bash command, list a directory or preview a text file on an existing runtime. Output appears in the run log. Commands run with runtime privileges and can change files, including mounted Drive. Do not enter credentials or print sensitive files. No interactive shell and no new runtime."
+vi-VN = "Chạy một lệnh Bash, liệt kê thư mục hoặc xem tệp văn bản trên runtime hiện có. Kết quả hiển thị trong nhật ký. Lệnh có quyền của runtime và có thể sửa tệp, kể cả Drive đã gắn. Không nhập thông tin xác thực hay in tệp nhạy cảm. Không phải terminal tương tác và không tạo runtime mới."
+
+[[inputs]]
+id = "action"
+type = "select"
+options = ["command", "list", "preview"]
+default = "list"
+[inputs.label]
+en = "Action"
+vi-VN = "Thao tác"
+
+[[inputs]]
+id = "path"
+type = "text"
+default = "/content"
+[inputs.label]
+en = "Path under /content"
+vi-VN = "Đường dẫn trong /content"
+[inputs.help]
+en = "List or preview only. The path must resolve inside /content."
+vi-VN = "Dùng để liệt kê hoặc xem trước. Đường dẫn thực phải nằm trong /content."
+
+[[inputs]]
+id = "command"
+type = "text"
+[inputs.label]
+en = "Bash command (only for command action)"
+vi-VN = "Lệnh Bash (chỉ với thao tác command)"
+[inputs.help]
+en = "Runs once in /content, timeout 120 seconds. Do not enter secrets."
+vi-VN = "Chạy một lần trong /content, giới hạn 120 giây. Không nhập bí mật."
+
+[run]
+script = "worker.py"
+
+[[stages]]
+id = "execute"
+[stages.label]
+en = "Execute"
+vi-VN = "Thực hiện"

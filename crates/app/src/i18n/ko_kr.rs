@@ -57,6 +57,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "기존 런타임 선택 (새 런타임을 만들지 않음)"),
+    (TOOLS_SSH_NOTE, "원격 22번 포트의 SSH 서비스와 인증이 필요합니다. 호스트 키를 확인하고 VS Code 사용 전 SSH 설정을 직접 추가하세요."),
     (RESOURCE_WATCH_ON, "모니터링 (30초)"),
     (RESOURCE_WATCH_OFF, "모니터링 중지"),
     (RESOURCE_WATCH_NOTE, "세션 화면에서 켠 경우에만 모니터링합니다. 숨김, 오류, 대상 변경 시 중지합니다. 요청은 런타임 활동에 영향을 줄 수 있습니다."),

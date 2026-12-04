@@ -84,6 +84,8 @@ catalog_keys! {
     TRAIN_REPORTED => "app.monitor.train_reported",
     TRAIN_CHECKPOINT => "app.monitor.train_checkpoint",
     ACCOUNT_PROFILE_NOTE => "app.monitor.account_profile_note",
+    TOOLS_PICK_EXISTING => "app.tools.tools_pick_existing",
+    TOOLS_SSH_NOTE => "app.tools.tools_ssh_note",
     HISTORY_TITLE => "app.accounts.history.title",
     HISTORY_CHANGE => "app.accounts.history.change",
     HISTORY_NOTE => "app.accounts.history.note",

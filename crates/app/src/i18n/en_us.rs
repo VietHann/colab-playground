@@ -60,6 +60,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "Select an existing runtime (no new runtime will be created)"),
+    (TOOLS_SSH_NOTE, "SSH commands require a working SSH service on remote port 22 and authorized credentials. Verify the host key. Add the copied SSH config manually before using VS Code."),
     (RESOURCE_WATCH_ON, "Monitor (30 s)"),
     (RESOURCE_WATCH_OFF, "Stop monitoring"),
     (RESOURCE_WATCH_NOTE, "Opt-in while viewing Sessions; stops when hidden, on errors or when the target changes. Requests may affect runtime activity."),

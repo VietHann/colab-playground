@@ -57,6 +57,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "选择现有运行时（不会创建新运行时）"),
+    (TOOLS_SSH_NOTE, "需要远程22端口的SSH服务和有效凭据。请验证主机密钥，并在使用 VS Code 前手动添加 SSH 配置。"),
     (RESOURCE_WATCH_ON, "监控（30 秒）"),
     (RESOURCE_WATCH_OFF, "停止监控"),
     (RESOURCE_WATCH_NOTE, "仅在会话页面启用时监控；隐藏、出错或目标变化时停止。请求可能影响运行时活动。"),

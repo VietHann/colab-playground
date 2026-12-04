@@ -59,6 +59,8 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (TOOLS_PICK_EXISTING, "選擇現有執行階段（不會建立新的執行階段）"),
+    (TOOLS_SSH_NOTE, "需要遠端22連接埠的SSH服務和有效憑證。請驗證主機金鑰，並在使用 VS Code 前手動新增 SSH 設定。"),
     (RESOURCE_WATCH_ON, "監控（30 秒）"),
     (RESOURCE_WATCH_OFF, "停止監控"),
     (RESOURCE_WATCH_NOTE, "僅在工作階段頁面啟用時監控；隱藏、錯誤或目標變更時停止。請求可能影響執行階段活動。"),
