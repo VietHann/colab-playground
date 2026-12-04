@@ -56,6 +56,7 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_ZH_TW, "繁體中文"),
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
+    (LANG_VI_VN, "Tiếng Việt"),
     (SETTINGS_APPEARANCE_TITLE, "外观"),
     (
         SETTINGS_APPEARANCE_DESCRIPTION,

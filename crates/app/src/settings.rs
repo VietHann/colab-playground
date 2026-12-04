@@ -67,6 +67,7 @@ language_prefs! {
     ZhTw => "zh-TW",
     JaJp => "ja-JP",
     KoKr => "ko-KR",
+    ViVn => "vi-VN",
 }
 
 impl LanguagePref {

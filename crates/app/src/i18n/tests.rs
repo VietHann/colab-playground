@@ -130,6 +130,9 @@ fn os_locales_resolve_to_the_shipped_languages() {
         ("KO-kr", Language::KoKr),
         ("ko-Kore-KR", Language::KoKr),
         ("ko", Language::KoKr),
+        ("vi-VN", Language::ViVn),
+        ("vi_VN.UTF-8", Language::ViVn),
+        ("vi", Language::ViVn),
         ("en-US", Language::EnUs),
         ("en-GB", Language::EnUs),
         ("jv-ID", Language::EnUs),
@@ -154,4 +157,12 @@ fn a_preference_resolves_with_the_os_locale_only_for_system() {
     assert_eq!(resolve(LanguagePref::System, Some("ko-KR")), Language::KoKr);
     assert_eq!(resolve(LanguagePref::JaJp, Some("ko-KR")), Language::JaJp);
     assert_eq!(resolve(LanguagePref::KoKr, Some("ja-JP")), Language::KoKr);
+}
+
+#[test]
+fn vietnamese_preference_and_navigation() {
+    assert_eq!(resolve(LanguagePref::ViVn, Some("en-US")), Language::ViVn);
+    assert_eq!(resolve(LanguagePref::System, Some("vi-VN")), Language::ViVn);
+    let i18n = catalog(Language::ViVn);
+    assert_eq!(i18n.text(keys::NAV_OVERVIEW, &[]).to_string(), "Tổng quan");
 }
