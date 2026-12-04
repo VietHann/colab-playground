@@ -92,6 +92,34 @@ fn picking_a_language_redraws_in_it_and_saves_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+fn vietnamese_language_redraws_and_persists(cx: &mut TestAppContext) {
+    let mut app = open_settings(cx, Options::default());
+    app.pick_option(LANGUAGE_SELECTOR, index(LanguagePref::ViVn), LANGUAGES);
+    assert_eq!(app.language(), Language::ViVn);
+    assert!(app.shown("page settings Cài đặt"));
+    assert_eq!(app.text(keys::NAV_SESSIONS), "Phiên chạy");
+    assert_eq!(
+        app.saved_settings().map(|settings| settings.language),
+        Some(LanguagePref::ViVn)
+    );
+
+    app.pick_option(LANGUAGE_SELECTOR, index(LanguagePref::EnUs), LANGUAGES);
+    assert_eq!(app.language(), Language::EnUs);
+    assert!(app.shown("page settings Settings"));
+}
+
+#[gpui::test]
+fn vietnamese_settings_apply_at_startup(cx: &mut TestAppContext) {
+    let options = Options {
+        config: ConfigDir::TempWith(r#"{ "language": "vi-VN" }"#.into()),
+        ..Options::default()
+    };
+    let mut app = TestApp::with(cx, options);
+    assert_eq!(app.language(), Language::ViVn);
+    assert!(app.shown("page overview Tổng quan"));
+}
+
+#[gpui::test]
 fn system_language_follows_the_os_locale(cx: &mut TestAppContext) {
     let options = Options {
         os_locale: Some("zh-HK".into()),
