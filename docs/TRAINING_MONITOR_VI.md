@@ -18,3 +18,6 @@ Nút sao chép đường dẫn checkpoint hỗ trợ resume thủ công bằng s
 
 ## Nhiều job và resume thủ công
 Sử dụng `from training_status import report_job` thay cho `report` khi chạy nhiều job, đặt tên khác nhau (ví dụ baseline và ldf). App đọc tối đa 16 báo cáo gần đây, mỗi báo cáo là trạng thái cuối script tự ghi; báo cáo cũ không xác minh tiến trình còn sống. Không xóa báo cáo hoặc checkpoint tự động. Bản cũ dùng report vẫn hoạt động. Để xác minh checkpoint tồn tại và không rỗng, chạy `python3 scripts/resume_training.py --checkpoint /path/last.pt --check-only` trên máy chứa checkpoint. Resume bằng `python3 scripts/resume_training.py --checkpoint /path/last.pt -- python train.py --resume '{checkpoint}'` nếu script train thực sự hỗ trợ cờ --resume. Helper không giải mã checkpoint, không bảo đảm tương thích và không tạo runtime. Chỉ sử dụng checkpoint tin cậy.
+
+## Lịch sử epoch và ETA
+Giữ tối đa 60 báo cáo epoch khác nhau mỗi job trong RAM của app, xóa khi runtime kết thúc hoặc job không còn trong báo cáo. Hai biểu đồ loss và validation loss dùng thang đo riêng và hỗ trợ giá trị âm. Ước tính thời gian mỗi epoch từ tối đa 6 báo cáo gần nhất; ETA chỉ hiện cho trạng thái running và đủ dữ liệu, bao gồm thời gian tạm dừng/độ trễ báo cáo. Không lưu lịch sử sau khi app đóng, không suy diễn quá trình train còn sống.

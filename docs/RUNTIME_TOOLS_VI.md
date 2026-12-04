@@ -21,3 +21,5 @@ Chạy `python3 -m unittest discover -s scripts -p 'test_*.py'` và kiểm thử
 
 ## Nâng cấp desktop Linux
 Tunnel cổng 22 ở trạng thái Up có nút mở GNOME Terminal (SSH tương tác trong cửa sổ ngoài), trình quản lý tệp qua GIO/SFTP và VS Code. Cần các chương trình tương ứng đã được cài và SSH/SFTP hợp lệ; VS Code cần cấu hình alias thủ công. Không phải PTY nhúng trong GPUI hay file manager tự viết. Không có tự động sửa SSH config. Cài đặt → Telegram có nút gửi thử từ máy local, đọc hai biến môi trường nêu trên, không lưu token. Thông báo tác vụ vẫn dùng helper local. Cài đặt → Chung có preset tiếng Việt + dark mode; giữ nguyên cấu hình hiện tại cho đến khi người dùng chọn.
+
+Nút Terminal và tệp tin trên runtime mở biểu mẫu plugin, chọn trước runtime nếu vẫn tồn tại và thuộc tài khoản đang dùng. Liệt kê tệp có kích thước byte và thời điểm sửa. Telegram có công tắc thông báo kết quả plugin, mặc định tắt; chỉ gửi câu cố định khi plugin mới báo sẵn sàng, lỗi hoặc hủy, không gửi lại khi reattach và không gửi log/tên job/email. Token/chat ID vẫn cung cấp qua môi trường local, chưa có trường lưu keyring. Không phải thông báo mọi job training.

@@ -29,8 +29,12 @@ def list_dir(path):
             if index == MAX_ENTRIES:
                 print("[more entries omitted]", flush=True)
                 break
-            kind = "link" if entry.is_symlink() else "dir" if entry.is_dir(follow_symlinks=False) else "file"
-            print(json.dumps({"type": kind, "name": entry.name}, ensure_ascii=True), flush=True)
+            try:
+                info = entry.stat(follow_symlinks=False)
+            except OSError:
+                continue
+            kind = "link" if stat.S_ISLNK(info.st_mode) else "dir" if stat.S_ISDIR(info.st_mode) else "file" if stat.S_ISREG(info.st_mode) else "other"
+            print(json.dumps({"type": kind, "name": entry.name, "size_bytes": info.st_size if kind == "file" else None, "modified_at": int(info.st_mtime)}, ensure_ascii=True), flush=True)
 
 
 def preview(path):
