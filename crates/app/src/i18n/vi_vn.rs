@@ -1,4 +1,4 @@
-// Vietnamese preview: untranslated entries retain English text.
+// Vietnamese catalog. Product names, units and technical identifiers are intentionally preserved.
 use super::{Messages, keys::*};
 
 pub(super) const MESSAGES: Messages = &[
@@ -250,7 +250,7 @@ pub(super) const MESSAGES: Messages = &[
     ),
     (STEP_CHECKING, "Đang kiểm tra…"),
     (STEP_WAITING, "Hoàn thành bước phía trên trước."),
-    (STEP_WSL_TITLE, "Windows Subsystem for Linux"),
+    (STEP_WSL_TITLE, "Hệ thống con Windows dành cho Linux (WSL)"),
     (STEP_WSL_DONE, "Đang sử dụng {distro}."),
     (
         STEP_WSL_TODO,
@@ -705,8 +705,8 @@ pub(super) const MESSAGES: Messages = &[
     (SESSIONS_SETUP_ACTION, "Đến trang Tổng quan"),
     (SESSIONS_GROUP_ACTIVE, "{email} · tài khoản đang dùng"),
     (SESSIONS_GROUP, "{email}"),
-    (SESSIONS_COUNT_ONE, "1 runtime"),
-    (SESSIONS_COUNT_MANY, "{count} runtimes"),
+    (SESSIONS_COUNT_ONE, "1 phiên runtime"),
+    (SESSIONS_COUNT_MANY, "{count} phiên runtime"),
     (SESSIONS_STARTING, "Đang khởi động {name}"),
     (RUNTIME_HARDWARE, "Phần cứng"),
     (RUNTIME_UPTIME, "Thời gian hoạt động"),
@@ -725,7 +725,7 @@ pub(super) const MESSAGES: Messages = &[
     (RUNTIME_LOCATION, "Vị trí"),
     (COUNTRY_AUSTRALIA, "Úc"),
     (COUNTRY_BELGIUM, "Bỉ"),
-    (COUNTRY_BRAZIL, "Brazil"),
+    (COUNTRY_BRAZIL, "Brasil"),
     (COUNTRY_CANADA, "Canada"),
     (COUNTRY_CHILE, "Chile"),
     (COUNTRY_FINLAND, "Phần Lan"),
@@ -737,7 +737,7 @@ pub(super) const MESSAGES: Messages = &[
     (COUNTRY_ISRAEL, "Israel"),
     (COUNTRY_ITALY, "Ý"),
     (COUNTRY_JAPAN, "Nhật Bản"),
-    (COUNTRY_MEXICO, "Mexico"),
+    (COUNTRY_MEXICO, "México"),
     (COUNTRY_NETHERLANDS, "Hà Lan"),
     (COUNTRY_POLAND, "Ba Lan"),
     (COUNTRY_QATAR, "Qatar"),
@@ -974,7 +974,7 @@ pub(super) const MESSAGES: Messages = &[
     (PLUGIN_CHECKING, "Đang kiểm tra plugin…"),
     (PLUGIN_VERSION, "Phiên bản"),
     (PLUGIN_FROM, "Nguồn"),
-    (PLUGIN_SCRIPT, "Script"),
+    (PLUGIN_SCRIPT, "Tập lệnh"),
     (PLUGIN_SCRIPT_VALUE, "{file} ({size})"),
     (PLUGIN_ASKS, "Yêu cầu"),
     (PLUGIN_INPUT_SECRET, "{name} (bí mật)"),
