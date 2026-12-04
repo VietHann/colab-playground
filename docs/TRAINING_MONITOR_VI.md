@@ -24,3 +24,6 @@ Giữ tối đa 60 báo cáo epoch khác nhau mỗi job trong RAM của app, xó
 
 ## Xuất báo cáo xuống máy
 Sau khi lấy mẫu, bấm Xuất báo cáo (JSON) trên runtime. Tệp được ghi vào thư mục monitor-exports bên trong thư mục cấu hình ứng dụng, mỗi lần xuất có tên riêng. Bao gồm mẫu tài nguyên cuối, lịch sử CPU/GPU theo thứ tự lấy mẫu, lịch sử epoch và số dư CU của tài khoản. Không chứa mã tài khoản, email, endpoint, token hay đường dẫn checkpoint theo cấu trúc báo cáo; tên job do người dùng đặt vẫn được giữ, không đưa bí mật vào tên job. Đây là ảnh chụp lịch sử có giới hạn, không phải cơ sở dữ liệu tự động lưu liên tục. Không cần gọi Colab hoặc thay đổi runtime để xuất.
+
+## Cập nhật độ chính xác của lịch sử
+Báo cáo validation/checkpoint đến sau trong cùng epoch cập nhật dữ liệu điểm đó, nhưng giữ thời điểm quan sát đầu tiên để không làm sai lệch thời gian mỗi epoch. Bỏ qua báo cáo có timestamp cũ. Nếu một lần lấy mẫu không có job nào, giữ lịch sử hiện có thay vì xóa toàn bộ. Lịch sử vẫn chỉ ở RAM trừ khi người dùng xuất JSON.

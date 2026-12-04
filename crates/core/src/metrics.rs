@@ -71,6 +71,7 @@ impl TrainingSnapshot {
 #[derive(Debug, Clone, Default)]
 pub struct TrainingHistory {
     points: std::collections::VecDeque<TrainingSnapshot>,
+    last_reported_at: Option<u64>,
 }
 
 impl TrainingHistory {
@@ -82,17 +83,23 @@ impl TrainingHistory {
         let Some(epoch) = report.epoch else {
             return;
         };
+        if self.last_reported_at.is_some_and(|at| report.reported_at <= at) {
+            return;
+        }
+        self.last_reported_at = Some(report.reported_at);
         if let Some(last) = self.points.back() {
-            if report.reported_at <= last.reported_at {
-                return;
-            }
             if report.job != last.job || report.epochs != last.epochs
                 || last.epoch.is_some_and(|previous| epoch < previous)
             {
                 self.points.clear();
             } else if last.epoch == Some(epoch) {
-                // Preserve the first observation time of an epoch; polling a report again
-                // must not make an epoch look faster or slower.
+                // Preserve the first observation time for timing, but accept a later
+                // validation result or checkpoint for this epoch.
+                let mut updated = report.clone();
+                updated.reported_at = last.reported_at;
+                if let Some(point) = self.points.back_mut() {
+                    *point = updated;
+                }
                 return;
             }
         }
@@ -283,6 +290,33 @@ mod tests {
         assert_eq!(sample.training.unwrap().epoch, Some(4));
         data["training"]["state"] = serde_json::json!("unknown");
         assert!(ResourceSample::from_json(data).unwrap().training.is_none());
+    }
+
+    #[test]
+    fn a_later_report_for_the_same_epoch_updates_metrics_without_changing_timing() {
+        let mut report = TrainingSnapshot {
+            job: "baseline".into(),
+            state: "running".into(),
+            epoch: Some(1),
+            epochs: Some(10),
+            loss: Some(0.5),
+            val_loss: None,
+            learning_rate: None,
+            checkpoint: None,
+            reported_at: 100,
+        };
+        let mut history = TrainingHistory::default();
+        history.observe(&report);
+        report.reported_at = 120;
+        report.val_loss = Some(0.6);
+        history.observe(&report);
+        assert_eq!(history.points().len(), 1);
+        assert_eq!(history.points()[0].reported_at, 100);
+        assert_eq!(history.points()[0].val_loss, Some(0.6));
+        report.reported_at = 160;
+        report.epoch = Some(2);
+        history.observe(&report);
+        assert_eq!(history.seconds_per_epoch(), Some(60.0));
     }
 
     #[test]

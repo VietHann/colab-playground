@@ -430,11 +430,7 @@ fn balance_history(usage: &AccountUsageView, cx: &App) -> Option<AnyElement> {
         } else {
             0.0
         };
-        div()
-            .flex_1()
-            .h(crate::ui::metrics::monitor_chart_height(ratio))
-            .bg(theme.colors.accent)
-            .rounded_sm()
+        metrics::monitor_mark(metrics::monitor_chart_height(ratio), theme.colors.accent)
     });
     let change = format::cu(cx, trend.net_change_cu);
     let elapsed = format::duration(cx, trend.elapsed);

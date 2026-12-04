@@ -275,7 +275,11 @@ impl AppState {
                                 jobs.iter().take(16).collect()
                             };
                             let histories = state.sessions.training_history.entry(target.clone()).or_default();
-                            histories.retain(|job, _| reports.iter().any(|report| &report.job == job));
+                            // Keep missing job histories through a transient empty report.
+                            // Cap memory even if many distinct job names appear over time.
+                            if !reports.is_empty() {
+                                histories.retain(|job, _| reports.iter().any(|report| &report.job == job));
+                            }
                             for report in reports {
                                 histories.entry(report.job.clone()).or_default().observe(report);
                             }

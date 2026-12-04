@@ -379,9 +379,10 @@ fn resources(
                     .child(Caption::new(label))
                     .child(div().flex().items_end().gap_0p5().children(history.iter().map(|(cpu, peak)| {
                         let value = if gpu { *peak } else { *cpu };
-                        div().flex_1().h(crate::ui::metrics::monitor_chart_height(value.unwrap_or(0.0) / 100.0))
-                            .bg(if value.is_some() { theme.colors.accent } else { theme.colors.fg_subtle })
-                            .rounded_sm()
+                        crate::ui::metrics::monitor_mark(
+                            crate::ui::metrics::monitor_chart_height(value.unwrap_or(0.0) / 100.0),
+                            if value.is_some() { theme.colors.accent } else { theme.colors.fg_subtle },
+                        )
                     })))
             });
             panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_HISTORY))).children(rows);
@@ -429,8 +430,10 @@ fn training_panel(
                 .child(Caption::new(format!("{:.1}%", fraction * 100.0)))
                 .child(div().flex().gap_0p5().children((0..20).map(|index| {
                     let active = f64::from(index + 1) / 20.0 <= fraction;
-                    div().flex_1().h(crate::ui::metrics::monitor_bar_height())
-                        .rounded_sm().bg(if active { colors.success } else { colors.fg_subtle })
+                    crate::ui::metrics::monitor_mark(
+                        crate::ui::metrics::monitor_bar_height(),
+                        if active { colors.success } else { colors.fg_subtle },
+                    )
                 })));
         }
     }
@@ -461,10 +464,10 @@ fn training_panel(
                             let ratio = value.map(|v| if span.is_finite() && span > 0.0 {
                                 (v - min) / span
                             } else { 0.5 });
-                            div().flex_1()
-                                .h(crate::ui::metrics::monitor_chart_height(ratio.unwrap_or(0.0)))
-                                .rounded_sm()
-                                .bg(if ratio.is_some() { colors.accent } else { colors.fg_subtle })
+                            crate::ui::metrics::monitor_mark(
+                                crate::ui::metrics::monitor_chart_height(ratio.unwrap_or(0.0)),
+                                if ratio.is_some() { colors.accent } else { colors.fg_subtle },
+                            )
                         })));
                 }
             }
