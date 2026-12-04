@@ -57,6 +57,11 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (RESOURCE_REFRESH, "리소스 측정"),
+    (RESOURCE_SAMPLE, "마지막 측정: {age}"),
+    (RESOURCE_DISK, "디스크"),
+    (RESOURCE_TEMP, "온도"),
+    (RESOURCE_GPU_UNKNOWN, "NVIDIA GPU 데이터가 없습니다."),
     (HISTORY_TITLE, "최근 CU 잔액"),
     (HISTORY_CHANGE, "순잔액 변동: {time} 동안 {change}"),
     (

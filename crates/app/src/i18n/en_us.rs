@@ -60,6 +60,11 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (RESOURCE_REFRESH, "Sample resources"),
+    (RESOURCE_SAMPLE, "Last sample: {age}"),
+    (RESOURCE_DISK, "Disk"),
+    (RESOURCE_TEMP, "Temperature"),
+    (RESOURCE_GPU_UNKNOWN, "No NVIDIA GPU data available."),
     (HISTORY_TITLE, "Recent CU balance"),
     (HISTORY_CHANGE, "Net balance change: {change} over {time}"),
     (

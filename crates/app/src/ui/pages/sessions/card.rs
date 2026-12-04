@@ -157,6 +157,9 @@ pub(super) fn render(
         .child(stat(tr(cx, keys::RUNTIME_SPEND), spend, cx))
         .child(stat(tr(cx, keys::RUNTIME_AUTO_STOP), auto_stop, cx));
     let mut card = Card::new().child(header).child(stats);
+    if runtime.on_active_account && runtime.id.name.is_some() {
+        card = card.child(resources(runtime, state, handle, cx));
+    }
     if !runtime.managed {
         card = card.child(Caption::new(tr(cx, keys::RUNTIME_UNMANAGED_HINT)));
     }
@@ -264,6 +267,75 @@ pub(super) fn render(
     tagged(runtime_selector(&label), card)
         .w_full()
         .into_any_element()
+}
+
+fn resources(
+    runtime: &Runtime,
+    state: &AppState,
+    handle: &Entity<AppState>,
+    cx: &App,
+) -> AnyElement {
+    let target = runtime.id.clone();
+    let key = key_of(&target);
+    let refresh = handle.clone();
+    let button = Button::new(
+        SharedString::from(format!("resources-{key}")),
+        tr(cx, keys::RESOURCE_REFRESH),
+    )
+    .size(ControlSize::Sm)
+    .disabled(state.is_busy(Op::Resources) || state.is_stopping(&target))
+    .on_click(move |_, _, cx| {
+        refresh.update(cx, |state, cx| state.refresh_resources(target.clone(), cx))
+    });
+    let mut panel = div().flex().flex_col().gap_2().child(button);
+    if let Some((at, sample)) = state.resource_sample(&runtime.id) {
+        let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
+        let percent = |p: Option<f64>| -> SharedString {
+            p.map_or_else(unknown, |v| format!("{}%", format::number(cx, v, 1)).into())
+        };
+        let memory = |m: Option<&colab_playground_core::metrics::Memory>| -> SharedString {
+            m.map_or_else(unknown, |m| {
+                format!(
+                    "{} / {} GiB",
+                    format::number(cx, m.used_mib as f64 / 1024.0, 1),
+                    format::number(cx, m.total_mib as f64 / 1024.0, 1)
+                )
+                .into()
+            })
+        };
+        let age = state
+            .sessions_now()
+            .map_or_else(unknown, |now| format::age(cx, *at, now));
+        panel = panel
+            .child(Caption::new(tr_args(cx, keys::RESOURCE_SAMPLE, &[("age", &age)])))
+            .child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .child(stat("CPU".into(), percent(sample.cpu_percent), cx))
+                    .child(stat("RAM".into(), memory(sample.ram.as_ref()), cx))
+                    .child(stat(tr(cx, keys::RESOURCE_DISK), memory(sample.disk.as_ref()), cx)),
+            );
+        for gpu in &sample.gpus {
+            let temp = gpu.temperature.map_or_else(unknown, |v| {
+                format!("{} °C", format::number(cx, v, 0)).into()
+            });
+            panel = panel.child(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .gap_4()
+                    .child(stat(gpu.name.clone().into(), percent(gpu.utilization), cx))
+                    .child(stat("VRAM".into(), memory(gpu.memory.as_ref()), cx))
+                    .child(stat(tr(cx, keys::RESOURCE_TEMP), temp, cx)),
+            );
+        }
+        if sample.gpus.is_empty() {
+            panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_GPU_UNKNOWN)));
+        }
+    }
+    panel.into_any_element()
 }
 
 fn actions(

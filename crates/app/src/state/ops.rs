@@ -47,6 +47,8 @@ pub enum Op {
     Rebuild,
     /// Listing runtimes on every account.
     Runtimes,
+    /// One explicit resource sample at a time.
+    Resources,
     SessionName,
     Provision,
     /// Stopping one runtime (keyed by runtime).
@@ -122,6 +124,7 @@ impl Op {
                 | Op::RunTemplate
                 | Op::Plugins
                 | Op::HfFiles(_)
+                | Op::Resources
         )
     }
 }

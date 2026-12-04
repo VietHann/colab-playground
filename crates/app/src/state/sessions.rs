@@ -42,6 +42,7 @@ pub struct SessionsState {
     pub(crate) stop_failures: HashMap<RuntimeRef, Error>,
     pub(crate) tunnels: BTreeMap<TunnelId, TunnelInfo>,
     pub(crate) guard_error: Option<Error>,
+    pub(crate) resources: HashMap<RuntimeRef, (SystemTime, colab_playground_core::metrics::ResourceSample)>,
 }
 
 /// A runtime that ended while the app watched, and why.
@@ -102,6 +103,38 @@ impl AppState {
             .runtimes
             .iter()
             .find(|runtime| &runtime.id == target)
+    }
+
+    /// Most recent successful manual sample, not a live reading.
+    pub fn resource_sample(
+        &self,
+        target: &RuntimeRef,
+    ) -> Option<&(SystemTime, colab_playground_core::metrics::ResourceSample)> {
+        self.sessions.resources.get(target)
+    }
+
+    pub fn refresh_resources(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
+        if self.is_busy(Op::Resources)
+            || self.is_stopping(&target)
+            || !self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some())
+        {
+            return;
+        }
+        let work = target.clone();
+        self.run_backend(
+            Op::Resources,
+            cx,
+            move |backend, cancel| Ok((backend.now(), backend.resource_sample(&work, cancel)?)),
+            move |state, result, cx| {
+                if state.runtime(&target).is_some_and(|r| r.on_active_account) {
+                    match result {
+                        Ok(sample) => { state.sessions.resources.insert(target, sample); }
+                        Err(error) => state.toast_error(&error, cx),
+                    }
+                }
+                cx.notify();
+            },
+        );
     }
 
     /// Runtimes that ended while the app watched, newest first.
@@ -183,6 +216,7 @@ impl AppState {
                         let live: Vec<&RuntimeRef> =
                             view.runtimes.iter().map(|runtime| &runtime.id).collect();
                         state.sessions.warnings.retain(|key, _| live.contains(&key));
+                        state.sessions.resources.retain(|key, _| live.contains(&key));
                         state
                             .sessions
                             .stop_failures
@@ -609,6 +643,7 @@ impl AppState {
 
     fn forget_runtime(&mut self, target: &RuntimeRef) {
         self.sessions.warnings.remove(target);
+        self.sessions.resources.remove(target);
         self.sessions.stop_failures.remove(target);
         self.sessions.tunnels.retain(|_, tunnel| {
             !(tunnel.spec.account == target.account

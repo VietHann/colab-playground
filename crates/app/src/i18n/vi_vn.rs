@@ -61,6 +61,11 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (RESOURCE_REFRESH, "Kiểm tra tài nguyên"),
+    (RESOURCE_SAMPLE, "Lần đo gần nhất: {age}"),
+    (RESOURCE_DISK, "Ổ đĩa"),
+    (RESOURCE_TEMP, "Nhiệt độ"),
+    (RESOURCE_GPU_UNKNOWN, "Không có dữ liệu GPU NVIDIA."),
     (HISTORY_TITLE, "Lịch sử số dư CU gần đây"),
     (HISTORY_CHANGE, "Thay đổi số dư ròng: {change} trong {time}"),
     (

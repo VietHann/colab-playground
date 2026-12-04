@@ -69,6 +69,11 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (RESOURCE_REFRESH, "リソースを測定"),
+    (RESOURCE_SAMPLE, "前回の測定: {age}"),
+    (RESOURCE_DISK, "ディスク"),
+    (RESOURCE_TEMP, "温度"),
+    (RESOURCE_GPU_UNKNOWN, "NVIDIA GPU のデータがありません。"),
     (HISTORY_TITLE, "最近の CU 残高"),
     (HISTORY_CHANGE, "残高の純変化: {time} で {change}"),
     (

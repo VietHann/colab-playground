@@ -755,6 +755,20 @@ impl Backend for RealBackend {
         self.inner.st().plugins.remove_failed(folder)
     }
 
+    fn resource_sample(
+        &self,
+        target: &RuntimeRef,
+        cancel: &CancelToken,
+    ) -> Result<crate::metrics::ResourceSample> {
+        let session = target
+            .name
+            .as_deref()
+            .ok_or_else(|| Error::invalid("name", "the session has no local name"))?;
+        let (_guard, cli, state) = self.inner.cli_for(&target.account, cancel)?;
+        let value = cli.exec_json(&state, session, &[], crate::metrics::PROBE, 20, cancel)?;
+        crate::metrics::ResourceSample::from_json(value)
+    }
+
     fn start_code(
         &self,
         target: &RuntimeRef,

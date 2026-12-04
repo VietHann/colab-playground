@@ -648,6 +648,51 @@ impl Backend for MockBackend {
         self.w().plugins.remove_failed(folder)
     }
 
+    fn resource_sample(
+        &self,
+        target: &RuntimeRef,
+        cancel: &CancelToken,
+    ) -> Result<crate::metrics::ResourceSample> {
+        use crate::metrics::{Gpu, Memory, ResourceSample};
+
+        self.require_active(&target.account)?;
+        let name = target
+            .name
+            .as_deref()
+            .ok_or_else(|| Error::invalid("name", "the session has no local name"))?;
+        self.step(cancel)?;
+        let w = self.w();
+        let runtime = w
+            .runtime(&target.account, name)
+            .filter(|r| r.endpoint == target.endpoint)
+            .ok_or_else(|| Error::new(ErrorKind::SessionGone))?;
+        let gpus = if runtime.accelerator.is_gpu() {
+            vec![Gpu {
+                name: runtime.hardware(),
+                utilization: Some(75.0),
+                memory: runtime.vram_mib.map(|total| Memory {
+                    used_mib: u64::from(total / 2),
+                    total_mib: u64::from(total),
+                }),
+                temperature: Some(55.0),
+            }]
+        } else {
+            vec![]
+        };
+        Ok(ResourceSample {
+            cpu_percent: Some(25.0),
+            ram: Some(Memory {
+                used_mib: 4096,
+                total_mib: 12288,
+            }),
+            disk: Some(Memory {
+                used_mib: 8192,
+                total_mib: 65536,
+            }),
+            gpus,
+        })
+    }
+
     fn start_code(
         &self,
         target: &RuntimeRef,

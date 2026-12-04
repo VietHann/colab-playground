@@ -337,7 +337,7 @@ pub fn cjk_font_candidates(language: Language) -> Vec<&'static str> {
         korean,
     } = CJK_FONTS;
     let order = match language {
-        Language::EnUs | Language::ZhCn => [simplified, traditional, japanese, korean],
+        Language::EnUs | Language::ViVn | Language::ZhCn => [simplified, traditional, japanese, korean],
         Language::ZhTw => [traditional, simplified, japanese, korean],
         Language::JaJp => [japanese, simplified, traditional, korean],
         Language::KoKr => [korean, simplified, traditional, japanese],
@@ -399,6 +399,7 @@ mod tests {
     fn each_language_leads_with_its_own_faces() {
         let leads = [
             (Language::EnUs, CJK_FONTS.simplified),
+            (Language::ViVn, CJK_FONTS.simplified),
             (Language::ZhCn, CJK_FONTS.simplified),
             (Language::ZhTw, CJK_FONTS.traditional),
             (Language::JaJp, CJK_FONTS.japanese),

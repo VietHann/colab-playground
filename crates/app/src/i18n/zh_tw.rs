@@ -59,6 +59,11 @@ pub(super) const MESSAGES: Messages = &[
     (LANG_JA_JP, "日本語"),
     (LANG_KO_KR, "한국어"),
     (LANG_VI_VN, "Tiếng Việt"),
+    (RESOURCE_REFRESH, "擷取資源資料"),
+    (RESOURCE_SAMPLE, "上次擷取：{age}"),
+    (RESOURCE_DISK, "磁碟"),
+    (RESOURCE_TEMP, "溫度"),
+    (RESOURCE_GPU_UNKNOWN, "沒有 NVIDIA GPU 資料。"),
     (HISTORY_TITLE, "近期 CU 餘額"),
     (HISTORY_CHANGE, "餘額淨變化：{time} 內 {change}"),
     (

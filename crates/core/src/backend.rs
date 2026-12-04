@@ -414,6 +414,15 @@ pub trait Backend: Send + Sync {
     // ---- runtimes and sessions
     /// Runtimes on every saved account, managed or not.
     fn runtimes(&self, cancel: &CancelToken) -> Result<RuntimesView>;
+
+    /// An explicit, read-only resource sample of an existing named runtime.
+    fn resource_sample(
+        &self,
+        _target: &RuntimeRef,
+        _cancel: &CancelToken,
+    ) -> Result<crate::metrics::ResourceSample> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
     /// A fresh readable name such as `a100-3f9c` (`prefix` defaults to the
     /// default accelerator).
     fn new_session_name(&self, prefix: Option<&str>) -> String;
