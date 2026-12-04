@@ -70,6 +70,7 @@ pub fn render(state: &AppState, handle: &Entity<AppState>, inputs: &Inputs, cx: 
         .child(super::defaults::defaults_section(state, handle, cx))
         .children((!host_first).then(host))
         .child(control(state, handle, cx))
+        .child(monitor_archive(state, handle, cx))
         .child(telegram(state, handle, cx))
         .child(about(state, handle, cx))
 }
@@ -132,6 +133,22 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
                     )),
             )
         })
+}
+
+fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
+    let toggle = handle.clone();
+    SettingsSection::new(tr(cx, keys::ARCHIVE_TITLE)).row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO))
+            .description(tr(cx, keys::ARCHIVE_NOTE))
+            .control(
+                Switch::new("monitor-auto-archive", state.settings().monitor_auto_archive)
+                    .name(tr(cx, keys::ARCHIVE_AUTO))
+                    .disabled(state.store().dir().is_none())
+                    .on_change(move |on, _, cx| {
+                        toggle.update(cx, |state, cx| state.set_monitor_auto_archive(on, cx))
+                    }),
+            ),
+    )
 }
 
 fn telegram(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {

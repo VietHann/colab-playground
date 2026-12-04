@@ -95,6 +95,9 @@ pub struct Settings {
     pub appearance: AppearancePref,
     #[serde(default, deserialize_with = "lenient")]
     pub telegram_plugin_events: bool,
+    /// Optional local snapshots of already collected monitor data. Does not enable polling.
+    #[serde(default, deserialize_with = "lenient")]
+    pub monitor_auto_archive: bool,
     /// Closing the window leaves the app running behind its tray icon, where the desktop
     /// shows one.
     #[serde(default, deserialize_with = "lenient")]
@@ -529,6 +532,17 @@ mod tests {
     fn on_disk(store: &SettingsStore) -> Settings {
         let text = fs::read_to_string(store.file().expect("a file")).expect("written");
         Settings::from_json(&text).expect("an object")
+    }
+
+    #[test]
+    fn monitor_archive_is_opt_in_and_persists() {
+        let (_dir, store) = store();
+        let mut settings = store.load().settings;
+        assert!(!settings.monitor_auto_archive);
+        settings.monitor_auto_archive = true;
+        store.save(&settings).expect("saved");
+        assert!(store.load().settings.monitor_auto_archive);
+        assert!(!Settings::from_json("{}").unwrap().monitor_auto_archive);
     }
 
     #[test]
