@@ -399,6 +399,7 @@ impl AppState {
         operation: Option<String>,
         cx: &mut Context<Self>,
     ) {
+        self.stop_resource_watch();
         self.run_backend(
             Op::Switch,
             cx,

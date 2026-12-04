@@ -27,6 +27,9 @@ use crate::{
 /// How many ended runtimes the Sessions page keeps listing.
 const ENDED_KEPT: usize = 20;
 
+/// CPU and maximum GPU utilization in one successful sample.
+pub type ResourceHistoryPoint = (Option<f64>, Option<f64>);
+
 #[derive(Default)]
 pub struct SessionsState {
     pub(crate) runtimes: Load<RuntimesView>,
@@ -43,7 +46,7 @@ pub struct SessionsState {
     pub(crate) tunnels: BTreeMap<TunnelId, TunnelInfo>,
     pub(crate) guard_error: Option<Error>,
     pub(crate) resources: HashMap<RuntimeRef, (SystemTime, colab_playground_core::metrics::ResourceSample)>,
-    resource_history: HashMap<RuntimeRef, VecDeque<(Option<f64>, Option<f64>)>>,
+    resource_history: HashMap<RuntimeRef, VecDeque<ResourceHistoryPoint>>,
     resource_watch: Option<RuntimeRef>,
     resource_ticks: u8,
 }
@@ -116,7 +119,7 @@ impl AppState {
         self.sessions.resources.get(target)
     }
 
-    pub fn resource_history(&self, target: &RuntimeRef) -> Option<&VecDeque<(Option<f64>, Option<f64>)>> {
+    pub fn resource_history(&self, target: &RuntimeRef) -> Option<&VecDeque<ResourceHistoryPoint>> {
         self.sessions.resource_history.get(target)
     }
 
@@ -125,7 +128,9 @@ impl AppState {
     }
 
     pub fn stop_resource_watch(&mut self) {
-        self.sessions.resource_watch = None;
+        if self.sessions.resource_watch.take().is_some() {
+            self.ops.cancel(Op::Resources);
+        }
         self.sessions.resource_ticks = 0;
     }
 
@@ -133,6 +138,7 @@ impl AppState {
         if self.watching_resources(&target) {
             self.stop_resource_watch();
         } else if self.runtime(&target).is_some_and(|r| r.on_active_account && r.id.name.is_some()) {
+            self.stop_resource_watch();
             self.sessions.resource_watch = Some(target.clone());
             self.sessions.resource_ticks = 0;
             self.refresh_resources(target, cx);

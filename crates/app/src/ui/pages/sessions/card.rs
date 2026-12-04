@@ -353,7 +353,7 @@ fn resources(
             panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_GPU_UNKNOWN)));
         }
         if let Some(training) = &sample.training {
-            panel = panel.child(training_panel(training, cx));
+            panel = panel.child(training_panel(training, key, cx));
         }
         if let Some(history) = state.resource_history(&runtime.id).filter(|h| h.len() > 1) {
             let theme = cx.theme();
@@ -373,7 +373,11 @@ fn resources(
     panel.into_any_element()
 }
 
-fn training_panel(training: &colab_playground_core::metrics::TrainingSnapshot, cx: &App) -> AnyElement {
+fn training_panel(
+    training: &colab_playground_core::metrics::TrainingSnapshot,
+    key: u64,
+    cx: &App,
+) -> AnyElement {
     let unknown = || tr(cx, keys::SUMMARY_UNKNOWN);
     let numeric = |n: Option<f64>| -> SharedString {
         n.map_or_else(unknown, |v| format!("{v:.6}").into())
@@ -400,8 +404,14 @@ fn training_panel(training: &colab_playground_core::metrics::TrainingSnapshot, c
             .child(stat("Val loss".into(), numeric(training.val_loss), cx))
             .child(stat("Learning rate".into(), numeric(training.learning_rate), cx)));
     if let Some(path) = &training.checkpoint {
-        panel = panel.child(Caption::new(tr(cx, keys::TRAIN_CHECKPOINT)))
-            .child(path.clone());
+        panel = panel
+            .child(Caption::new(tr(cx, keys::TRAIN_CHECKPOINT)))
+            .child(div().flex().items_center().gap_2()
+                .child(div().flex_1().min_w_0().child(path.clone()))
+                .child(CopyButton::new(
+                    SharedString::from(format!("copy-checkpoint-{key}")),
+                    path.clone(),
+                )));
     }
     panel.into_any_element()
 }

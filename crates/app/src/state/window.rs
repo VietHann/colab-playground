@@ -81,6 +81,7 @@ impl AppState {
         texts: Vec<(InputSlot, String)>,
         cx: &mut Context<Self>,
     ) {
+        self.stop_resource_watch();
         log::info!("app: the window closed into the tray");
         let queued = std::mem::take(&mut self.pending_inputs);
         self.pending_inputs = texts
