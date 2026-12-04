@@ -18,3 +18,6 @@ Nhập bot token và chat ID khi được hỏi; token không hiện khi nhập.
 
 ## Kiểm thử
 Chạy `python3 -m unittest discover -s scripts -p 'test_*.py'` và kiểm thử Rust/GPUI trước khi phát hành. Chưa xác nhận build, kết nối Colab thật hoặc gửi Telegram thật.
+
+## Nâng cấp desktop Linux
+Tunnel cổng 22 ở trạng thái Up có nút mở GNOME Terminal (SSH tương tác trong cửa sổ ngoài), trình quản lý tệp qua GIO/SFTP và VS Code. Cần các chương trình tương ứng đã được cài và SSH/SFTP hợp lệ; VS Code cần cấu hình alias thủ công. Không phải PTY nhúng trong GPUI hay file manager tự viết. Không có tự động sửa SSH config. Cài đặt → Telegram có nút gửi thử từ máy local, đọc hai biến môi trường nêu trên, không lưu token. Thông báo tác vụ vẫn dùng helper local. Cài đặt → Chung có preset tiếng Việt + dark mode; giữ nguyên cấu hình hiện tại cho đến khi người dùng chọn.

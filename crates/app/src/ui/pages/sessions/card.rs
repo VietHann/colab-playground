@@ -352,8 +352,15 @@ fn resources(
         if sample.gpus.is_empty() {
             panel = panel.child(Caption::new(tr(cx, keys::RESOURCE_GPU_UNKNOWN)));
         }
-        if let Some(training) = &sample.training {
-            panel = panel.child(training_panel(training, key, cx));
+        if sample.training_jobs.is_empty() {
+            if let Some(training) = &sample.training {
+                panel = panel.child(training_panel(training, key, cx));
+            }
+        } else {
+            for training in &sample.training_jobs {
+                let job_key = key_of(&(key, &training.job));
+                panel = panel.child(training_panel(training, job_key, cx));
+            }
         }
         if let Some(history) = state.resource_history(&runtime.id).filter(|h| h.len() > 1) {
             let theme = cx.theme();

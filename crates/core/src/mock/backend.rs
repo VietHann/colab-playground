@@ -690,6 +690,7 @@ impl Backend for MockBackend {
                 total_mib: 65536,
             }),
             gpus,
+            training_jobs: vec![],
             training: Some(crate::metrics::TrainingSnapshot {
                 job: "demo-training".into(),
                 state: "running".into(),

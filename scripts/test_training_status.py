@@ -28,5 +28,19 @@ class TrainingStatusTests(unittest.TestCase):
                 self.assertEqual(list(Path(tmp).iterdir()), [path])
 
 
+    def test_distinct_jobs_do_not_overwrite_each_other(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(training_status, "JOBS_DIR", Path(tmp)):
+                training_status.report_job("baseline", epoch=5, epochs=200)
+                training_status.report_job("ldf", epoch=7, epochs=200)
+                training_status.report_job("baseline", epoch=6, epochs=200)
+                reports = {j["job"]: j for j in (
+                    json.loads(path.read_text()) for path in Path(tmp).glob("*.json")
+                )}
+                self.assertEqual(len(reports), 2)
+                self.assertEqual(reports["baseline"]["epoch"], 6)
+                self.assertEqual(reports["ldf"]["epoch"], 7)
+
+
 if __name__ == "__main__":
     unittest.main()

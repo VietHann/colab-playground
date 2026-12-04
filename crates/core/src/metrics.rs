@@ -24,6 +24,8 @@ pub struct ResourceSample {
     pub gpus: Vec<Gpu>,
     #[serde(default)]
     pub training: Option<TrainingSnapshot>,
+    #[serde(default)]
+    pub training_jobs: Vec<TrainingSnapshot>,
 }
 
 /// Opt-in structured training metadata written by the user's training script.
@@ -68,6 +70,7 @@ impl TrainingSnapshot {
 impl ResourceSample {
     pub fn from_json(mut value: serde_json::Value) -> crate::Result<Self> {
         let training = value.as_object_mut().and_then(|map| map.remove("training"));
+        let jobs = value.as_object_mut().and_then(|map| map.remove("training_jobs"));
         let mut sample: Self = serde_json::from_value(value)
             .map_err(|error| crate::Error::new(crate::ErrorKind::Parse).detail(error.to_string()))?;
         let percent = |v: f64| v.is_finite() && (0.0..=100.0).contains(&v);
@@ -83,6 +86,24 @@ impl ResourceSample {
         sample.training = training
             .and_then(|v| serde_json::from_value::<TrainingSnapshot>(v).ok())
             .and_then(TrainingSnapshot::checked);
+        let mut by_job = std::collections::BTreeMap::<String, TrainingSnapshot>::new();
+        for report in jobs
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .take(16)
+            .filter_map(|v| serde_json::from_value::<TrainingSnapshot>(v).ok())
+            .filter_map(TrainingSnapshot::checked)
+            .chain(sample.training.iter().cloned())
+        {
+            let replace = by_job.get(&report.job).is_none_or(|old| old.reported_at < report.reported_at);
+            if replace {
+                by_job.insert(report.job.clone(), report);
+            }
+        }
+        sample.training_jobs = by_job.into_values().collect();
+        sample.training_jobs.sort_by(|a, b| b.reported_at.cmp(&a.reported_at).then_with(|| a.job.cmp(&b.job)));
+        sample.training_jobs.truncate(16);
         Ok(sample)
     }
 }
@@ -134,21 +155,46 @@ pub const PROBE: &str = r#"def _cpg_resource_sample():
                 result["gpus"].append({"name": f[0], "utilization": number(f[1]), "memory": mem, "temperature": number(f[4])})
     except (OSError, subprocess.TimeoutExpired):
         pass
-    # Read only the small opt-in status file; do not read checkpoints or arbitrary logs.
-    try:
-        fd = os.open("/content/.colab-playground/training.json", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as f:
-            info = os.fstat(f.fileno())
-            if stat.S_ISREG(info.st_mode) and info.st_size <= 16384:
+    # Bounded, opt-in status metadata. Never read checkpoint contents or arbitrary logs.
+    def read_report(path):
+        try:
+            fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            with os.fdopen(fd, "rb") as f:
+                info = os.fstat(f.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_size > 16384:
+                    return None
                 raw = f.read(16385)
-                if len(raw) <= 16384:
-                    data = json.loads(raw)
-                    if isinstance(data, dict):
-                        fields = ("job", "state", "epoch", "epochs", "loss", "val_loss", "learning_rate", "checkpoint", "reported_at")
-                        selected = {k: data[k] for k in fields if k in data}
-                        json.dumps(selected, allow_nan=False)
-                        result["training"] = selected
-    except (OSError, ValueError, TypeError):
+                if len(raw) > 16384:
+                    return None
+                data = json.loads(raw)
+                if not isinstance(data, dict):
+                    return None
+                fields = ("job", "state", "epoch", "epochs", "loss", "val_loss", "learning_rate", "checkpoint", "reported_at")
+                selected = {k: data[k] for k in fields if k in data}
+                json.dumps(selected, allow_nan=False)
+                return selected
+        except (OSError, ValueError, TypeError, RecursionError):
+            return None
+    result["training"] = read_report("/content/.colab-playground/training.json")
+    result["training_jobs"] = []
+    try:
+        directory = "/content/.colab-playground/jobs"
+        if not os.path.islink(directory):
+            candidates = []
+            with os.scandir(directory) as entries:
+                for index, entry in enumerate(entries):
+                    if index >= 256:
+                        break
+                    if entry.name.endswith(".json") and entry.is_file(follow_symlinks=False):
+                        try:
+                            candidates.append((entry.stat(follow_symlinks=False).st_mtime, entry.path))
+                        except OSError:
+                            pass
+            for _, path in sorted(candidates, reverse=True)[:16]:
+                report = read_report(path)
+                if report is not None:
+                    result["training_jobs"].append(report)
+    except OSError:
         pass
     print("__CPG_RESULT__ " + json.dumps(result, allow_nan=False))
 _cpg_resource_sample()
@@ -171,6 +217,23 @@ mod tests {
         assert_eq!(sample.training.unwrap().epoch, Some(4));
         data["training"]["state"] = serde_json::json!("unknown");
         assert!(ResourceSample::from_json(data).unwrap().training.is_none());
+    }
+
+    #[test]
+    fn job_reports_are_deduplicated_by_latest_timestamp() {
+        let sample = ResourceSample::from_json(serde_json::json!({
+            "cpu_percent": null, "ram": null, "disk": null, "gpus": [],
+            "training": {"job": "baseline", "state": "running", "epoch": 2, "reported_at": 10},
+            "training_jobs": [
+                {"job": "baseline", "state": "running", "epoch": 4, "reported_at": 20},
+                {"job": "ldf", "state": "paused", "epoch": 3, "reported_at": 15},
+                {"job": "invalid", "state": "unknown", "reported_at": 99}
+            ]
+        })).unwrap();
+        assert_eq!(sample.training_jobs.len(), 2);
+        assert_eq!(sample.training_jobs[0].job, "baseline");
+        assert_eq!(sample.training_jobs[0].epoch, Some(4));
+        assert_eq!(sample.training_jobs[1].job, "ldf");
     }
 
     #[test]
