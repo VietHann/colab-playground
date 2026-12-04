@@ -137,6 +137,7 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
 
 fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
     let toggle = handle.clone();
+    let sync = handle.clone();
     SettingsSection::new(tr(cx, keys::ARCHIVE_TITLE)).row(
         SettingsRow::new(tr(cx, keys::ARCHIVE_AUTO))
             .description(tr(cx, keys::ARCHIVE_NOTE))
@@ -148,6 +149,13 @@ fn monitor_archive(state: &AppState, handle: &Entity<AppState>, cx: &App) -> imp
                         toggle.update(cx, |state, cx| state.set_monitor_auto_archive(on, cx))
                     }),
             ),
+    )
+    .row(
+        SettingsRow::new(tr(cx, keys::ARCHIVE_SYNC))
+            .description(tr(cx, keys::ARCHIVE_SYNC_NOTE))
+            .control(Button::new("monitor-sync", tr(cx, keys::ARCHIVE_SYNC))
+                .disabled(!cfg!(unix) || state.store().dir().is_none() || state.is_busy(crate::state::Op::SyncMonitor))
+                .on_click(move |_, _, cx| sync.update(cx, |state, cx| state.sync_monitor_archive(cx)))),
     )
 }
 

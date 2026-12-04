@@ -41,6 +41,38 @@ class ArchiveTests(unittest.TestCase):
             finally:
                 db.close()
 
+    def test_sync_auto_keeps_groups_and_skips_symlinks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            automatic = root / "auto"
+            a = automatic / "1234567890abcdef"
+            b = automatic / "abcdef1234567890"
+            a.mkdir(parents=True)
+            b.mkdir()
+            payload = json.dumps({"schema_version": 1, "sampled_at_unix": 100,
+                                  "mock": False, "training_history": []})
+            for directory in (a, b):
+                (directory / "monitor-1234567890abcdef.json").write_text(payload)
+            (a / "monitor-0000000000000000.json").write_text("bad JSON")
+            outside = root / "outside.json"
+            outside.write_text(payload)
+            linked = False
+            try:
+                (a / "monitor-1111111111111111.json").symlink_to(outside)
+                linked = True
+            except OSError:
+                pass
+            db = archive.open_archive(root / "archive.sqlite")
+            try:
+                self.assertEqual(archive.sync_auto(db, automatic),
+                                 {"imported": 2, "duplicate": 0, "failed": 1})
+                self.assertEqual(archive.sync_auto(db, automatic),
+                                 {"imported": 0, "duplicate": 2, "failed": 1})
+                self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], 2)
+                self.assertEqual(len(list(a.iterdir())), 2 + int(linked))
+            finally:
+                db.close()
+
     def test_invalid_schema_is_not_imported(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

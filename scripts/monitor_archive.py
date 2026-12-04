@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import math
+import re
 import sqlite3
 import sys
 from pathlib import Path
@@ -120,6 +121,30 @@ def import_report(db, group, path):
                                (rid, index, percent(row[0]), percent(row[1])))
     return True
 
+def sync_auto(db, root):
+    """Import app-generated groups only; leave original snapshots untouched."""
+    root = Path(root)
+    counts = {"imported": 0, "duplicate": 0, "failed": 0}
+    if not root.exists():
+        return counts
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError("invalid automatic snapshot directory")
+    for directory in root.iterdir():
+        if (directory.is_symlink() or not directory.is_dir()
+                or not re.fullmatch(r"[0-9a-f]{16}", directory.name)):
+            continue
+        for path in directory.iterdir():
+            if (path.is_symlink() or not path.is_file()
+                    or not re.fullmatch(r"monitor-[0-9a-f]{16}\.json", path.name)):
+                continue
+            try:
+                inserted = import_report(db, "auto-" + directory.name, path)
+                counts["imported" if inserted else "duplicate"] += 1
+            except (OSError, ValueError, RecursionError):
+                counts["failed"] += 1
+    return counts
+
+
 def export_csv(db, group, kind, mock, stream):
     queries = {
         "epochs": ("job,epoch,total,reported_at,loss,val_loss,learning_rate",
@@ -151,6 +176,8 @@ def main():
     add.add_argument("--group", required=True)
     add.add_argument("reports", nargs="+", type=Path)
     commands.add_parser("list")
+    sync = commands.add_parser("sync-auto")
+    sync.add_argument("--root", required=True, type=Path)
     export = commands.add_parser("csv")
     export.add_argument("--group", required=True)
     export.add_argument("--mock", action="store_true")
@@ -162,6 +189,8 @@ def main():
         if args.command == "import":
             for path in args.reports:
                 print("Imported" if import_report(db, args.group, path) else "Already imported", path.name)
+        elif args.command == "sync-auto":
+            print(json.dumps(sync_auto(db, args.root)))
         elif args.command == "list":
             for row in db.execute("SELECT group_name,mock,COUNT(*) FROM reports GROUP BY group_name,mock ORDER BY group_name,mock"):
                 print(*row, sep="\t")

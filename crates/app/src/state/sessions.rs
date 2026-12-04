@@ -187,6 +187,38 @@ impl AppState {
         }
     }
 
+    /// Explicitly synchronize existing automatic reports; does not sample or start a runtime.
+    pub fn sync_monitor_archive(&mut self, cx: &mut Context<Self>) {
+        let Some(dir) = self.store().dir().map(std::path::Path::to_path_buf) else {
+            return;
+        };
+        self.run_backend(
+            Op::SyncMonitor,
+            cx,
+            move |_, cancel| colab_playground_core::monitor_archive::sync(&dir, cancel),
+            |state, result, cx| {
+                match result {
+                    Ok(summary) => {
+                        let imported = summary.imported.to_string();
+                        let duplicate = summary.duplicate.to_string();
+                        let failed = summary.failed.to_string();
+                        let message = tr_args(cx, keys::ARCHIVE_SYNC_RESULT, &[
+                            ("imported", &imported), ("duplicate", &duplicate), ("failed", &failed),
+                        ]);
+                        if summary.failed == 0 {
+                            state.toast_done(message, cx);
+                        } else {
+                            state.toast(Toast::new(message).severity(Severity::Warning), cx);
+                        }
+                    }
+                    Err(error) if error.is(ErrorKind::Cancelled) => {}
+                    Err(error) => state.toast_error(&error, cx),
+                }
+                cx.notify();
+            },
+        );
+    }
+
     /// Explicit local export, with no network requests or credentials.
     pub fn export_monitor(&mut self, target: RuntimeRef, cx: &mut Context<Self>) {
         let Some(dir) = self.store().dir() else {

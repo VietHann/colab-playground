@@ -17,6 +17,7 @@ pub mod hostfs;
 pub mod http;
 pub mod location;
 pub mod metrics;
+pub mod monitor_archive;
 #[cfg(feature = "mock")]
 pub mod mock;
 pub mod outside;

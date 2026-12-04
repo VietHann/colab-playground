@@ -51,6 +51,7 @@ pub enum Op {
     Resources,
     Telegram,
     ExportMonitor,
+    SyncMonitor,
     SessionName,
     Provision,
     /// Stopping one runtime (keyed by runtime).
