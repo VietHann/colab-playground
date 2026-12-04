@@ -15,16 +15,39 @@ fn valid_chat(chat: &str) -> bool {
 
 /// Read only the environment of the local app; don't store or log the credentials.
 pub fn test_message() -> Result<()> {
+    notify(Notice::Test)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Notice {
+    Test,
+    PluginReady,
+    PluginFailed,
+    PluginCancelled,
+}
+
+impl Notice {
+    fn message(self) -> &'static str {
+        match self {
+            Self::Test => "Colab Playground: notification test",
+            Self::PluginReady => "Colab Playground: plugin reported ready",
+            Self::PluginFailed => "Colab Playground: plugin failed",
+            Self::PluginCancelled => "Colab Playground: plugin cancelled",
+        }
+    }
+}
+
+pub fn notify(notice: Notice) -> Result<()> {
     let token = std::env::var("CPG_TELEGRAM_BOT_TOKEN").unwrap_or_default();
     let chat = std::env::var("CPG_TELEGRAM_CHAT_ID").unwrap_or_default();
     if !valid_token(&token) || !valid_chat(&chat) {
         return Err(Error::invalid("telegram", "set valid CPG_TELEGRAM_BOT_TOKEN and CPG_TELEGRAM_CHAT_ID"));
     }
-    send(&token, &chat)
+    send(&token, &chat, notice.message())
 }
 
 #[cfg(feature = "http")]
-fn send(token: &str, chat: &str) -> Result<()> {
+fn send(token: &str, chat: &str, message: &str) -> Result<()> {
     use std::time::Duration;
     let config = ureq::Agent::config_builder()
         .timeout_global(Some(Duration::from_secs(15)))
@@ -32,7 +55,7 @@ fn send(token: &str, chat: &str) -> Result<()> {
         .build();
     let agent = ureq::Agent::new_with_config(config);
     let url = format!("https://api.telegram.org/bot{token}/sendMessage");
-    let body = serde_json::json!({"chat_id": chat, "text": "Colab Playground: notification test"});
+    let body = serde_json::json!({"chat_id": chat, "text": message});
     // Never propagate an HTTP error containing the token in the request URL.
     let failure = || Error::new(ErrorKind::Http).detail("Telegram notification request failed");
     let mut response = agent.post(&url)
@@ -52,7 +75,7 @@ fn send(token: &str, chat: &str) -> Result<()> {
 }
 
 #[cfg(not(feature = "http"))]
-fn send(_: &str, _: &str) -> Result<()> {
+fn send(_: &str, _: &str, _: &str) -> Result<()> {
     Err(Error::new(ErrorKind::HttpUnavailable))
 }
 

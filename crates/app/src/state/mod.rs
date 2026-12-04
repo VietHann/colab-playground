@@ -536,6 +536,28 @@ impl AppState {
         self.set_appearance(AppearancePref::Dark, cx);
     }
 
+    pub fn set_telegram_plugin_events(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        self.settings.telegram_plugin_events = enabled;
+        self.persist_settings(cx);
+        cx.notify();
+    }
+
+    pub(crate) fn notify_plugin_outcome(&mut self, notice: colab_playground_core::telegram::Notice, cx: &mut Context<Self>) {
+        if !self.settings.telegram_plugin_events || self.flavor() == Flavor::Mock {
+            return;
+        }
+        self.run_latest(
+            cx,
+            move |backend, cancel| backend.telegram_notice(notice, cancel),
+            |state, result, cx| {
+                if result.is_err() {
+                    state.toast(Toast::new(tr(cx, keys::TELEGRAM_EVENT_FAILED)).severity(Severity::Warning), cx);
+                }
+                cx.notify();
+            },
+        );
+    }
+
     pub fn test_telegram(&mut self, cx: &mut Context<Self>) {
         self.run_backend(
             Op::Telegram,

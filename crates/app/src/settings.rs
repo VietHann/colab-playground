@@ -93,6 +93,8 @@ pub struct Settings {
     pub language: LanguagePref,
     #[serde(default, deserialize_with = "lenient")]
     pub appearance: AppearancePref,
+    #[serde(default, deserialize_with = "lenient")]
+    pub telegram_plugin_events: bool,
     /// Closing the window leaves the app running behind its tray icon, where the desktop
     /// shows one.
     #[serde(default, deserialize_with = "lenient")]

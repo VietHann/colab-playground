@@ -1044,6 +1044,11 @@ impl Backend for RealBackend {
         self.inner.drive_consents.confirm(account, session)
     }
 
+    fn telegram_notice(&self, notice: crate::telegram::Notice, cancel: &CancelToken) -> Result<()> {
+        cancel.check()?;
+        crate::telegram::notify(notice)
+    }
+
     fn telegram_test(&self, cancel: &CancelToken) -> Result<()> {
         cancel.check()?;
         crate::telegram::test_message()

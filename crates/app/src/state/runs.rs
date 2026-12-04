@@ -711,6 +711,18 @@ impl AppState {
                 self.count_ready(cx);
             }
         }
+        if !reattached {
+            use colab_playground_core::telegram::Notice;
+            let notice = self.plugin_run.as_ref().and_then(|run| match &run.phase {
+                RunPhase::Ready(_) => Some(Notice::PluginReady),
+                RunPhase::Failed(_) => Some(Notice::PluginFailed),
+                RunPhase::Cancelled => Some(Notice::PluginCancelled),
+                _ => None,
+            });
+            if let Some(notice) = notice {
+                self.notify_plugin_outcome(notice, cx);
+            }
+        }
         for spec in forwards {
             self.open_tunnel(spec, false, cx);
         }

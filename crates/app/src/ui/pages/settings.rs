@@ -136,8 +136,14 @@ fn control(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoEl
 
 fn telegram(state: &AppState, handle: &Entity<AppState>, cx: &App) -> impl IntoElement {
     let test = handle.clone();
+    let toggle = handle.clone();
     SettingsSection::new("Telegram")
         .description(tr(cx, keys::TELEGRAM_SETTINGS))
+        .row(SettingsRow::new(tr(cx, keys::TELEGRAM_EVENTS))
+            .description(tr(cx, keys::TELEGRAM_EVENTS_NOTE))
+            .control(Switch::new("telegram-plugin-events", state.settings().telegram_plugin_events)
+                .name(tr(cx, keys::TELEGRAM_EVENTS))
+                .on_change(move |on, _, cx| toggle.update(cx, |state, cx| state.set_telegram_plugin_events(on, cx)))))
         .row(
             SettingsRow::new(tr(cx, keys::TELEGRAM_TEST))
                 .description(tr(cx, keys::TELEGRAM_ENV))

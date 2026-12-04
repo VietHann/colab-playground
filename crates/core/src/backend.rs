@@ -594,6 +594,10 @@ pub trait Backend: Send + Sync {
         Err(Error::new(ErrorKind::Unsupported))
     }
 
+    fn telegram_notice(&self, _notice: crate::telegram::Notice, _cancel: &CancelToken) -> Result<()> {
+        Err(Error::new(ErrorKind::Unsupported))
+    }
+
     // ---- app secrets (stored in the keyring vault; never returned to the UI)
     /// Stores a secret such as `hf_token`.
     fn set_secret(&self, name: &str, value: &str, cancel: &CancelToken) -> Result<()>;

@@ -941,6 +941,10 @@ impl Backend for MockBackend {
         self.drive_consents.confirm(account, session)
     }
 
+    fn telegram_notice(&self, _notice: crate::telegram::Notice, cancel: &CancelToken) -> Result<()> {
+        cancel.check()
+    }
+
     fn telegram_test(&self, cancel: &CancelToken) -> Result<()> {
         cancel.check()
     }
