@@ -1297,6 +1297,16 @@ script = "main.py"
     }
 
     #[test]
+    fn bundled_runtime_tools_has_no_secrets_or_servers() {
+        let store = PluginStore::load(None, None).unwrap();
+        let plugin = store.get(RUNTIME_TOOLS_ID).expect("bundled runtime tools");
+        assert!(plugin.manifest.needs.is_empty());
+        assert!(plugin.manifest.endpoints.is_empty());
+        assert_eq!(plugin.manifest.name.get("vi-VN"), Some("Terminal và tệp tin"));
+        assert_eq!(plugin.manifest.input("action").unwrap().kind, InputKind::Select);
+    }
+
+    #[test]
     fn localized_fallbacks() {
         let m = Manifest::parse(MINIMAL).unwrap();
         assert_eq!(m.name.get("zh-CN"), Some("演示"));
