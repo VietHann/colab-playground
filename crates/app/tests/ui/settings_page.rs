@@ -163,6 +163,9 @@ fn ely_component_strings_follow_the_app_language(cx: &mut TestAppContext) {
     assert_eq!(ely(&mut app, "theme.light"), "ライト");
     app.update(|state, cx| state.set_language(LanguagePref::KoKr, cx));
     assert_eq!(ely(&mut app, "theme.light"), "밝게");
+    app.update(|state, cx| state.set_language(LanguagePref::ViVn, cx));
+    assert_eq!(ely(&mut app, "theme.light"), "Sáng");
+    assert_eq!(ely(&mut app, "theme.dark"), "Tối");
 }
 
 #[gpui::test]
